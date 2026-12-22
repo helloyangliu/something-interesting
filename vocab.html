@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+
+<meta charset="UTF-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>英语词汇 · 语境填空</title>
+<script src="coin.js"></script>
+<style>
+:root{
+  --bg:#f4f7fb; --card:#ffffff; --ink:#1c2b3a; --muted:#64748b; --line:#e3eaf2;
+  --brand:#2563eb; --brand-soft:#eaf1ff; --brand-deep:#1e40af;
+  --ok:#0f9d6e; --ok-soft:#e8f8f1; --no:#dc3545; --no-soft:#fdeef0;
+  --warn:#d97706; --shadow:0 6px 24px rgba(30,64,175,.07);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+img{max-width:100%;height:auto}
+.wrap{max-width:960px;margin:0 auto;padding:28px 20px 60px}
+.hero{background:linear-gradient(135deg,#1e40af 0%,#2563eb 55%,#0ea5e9 100%);color:#fff;border-radius:20px;padding:30px 32px;box-shadow:var(--shadow)}
+.hero h1{margin:0 0 8px;font-size:clamp(24px,4vw,34px);letter-spacing:.5px}
+.hero p{margin:0;color:rgba(255,255,255,.88);font-size:14px}
+.hero .tag{display:inline-block;margin-top:16px;padding:5px 12px;border:1px solid rgba(255,255,255,.4);border-radius:999px;font-size:12px;color:rgba(255,255,255,.95)}
+.coin-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;
+  background:linear-gradient(135deg,#1e40af,#2563eb);color:#fff;border-radius:14px;padding:12px 18px;box-shadow:var(--shadow)}
+.coin-bar .cb-left{display:flex;align-items:center;gap:10px}
+.coin-bar .coin-ico{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.2);
+  display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800}
+.coin-bar .cb-label{font-size:12px;opacity:.9}
+.coin-bar .cb-num{font-size:24px;font-weight:800;line-height:1.15}
+.coin-bar .cb-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cb-link,.cb-shop{border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;
+  text-decoration:none;font-size:13px;padding:7px 13px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.cb-shop{background:#fff;color:var(--brand-deep);border-color:#fff;font-weight:700}
+.coin-bar .cb-earn{font-size:12px;opacity:.85;margin-left:8px}
+.coinGain{display:inline-block;margin-left:10px;padding:2px 9px;border-radius:99px;background:var(--ok-soft);color:var(--ok);font-size:12px;font-weight:700}
+.gainLine{margin:8px 0 0 !important;font-size:13px;color:var(--ok);font-weight:700}
+.section-title{font-size:15px;font-weight:700;margin:26px 0 12px;display:flex;align-items:center;gap:8px}
+.section-title::before{content:"";width:4px;height:16px;border-radius:3px;background:var(--brand)}
+.units{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.unit{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:16px 18px;cursor:pointer;transition:.18s;text-align:left;box-shadow:var(--shadow)}
+.unit:hover{transform:translateY(-2px);border-color:#b9cdf5}
+.unit.active{border-color:var(--brand);background:linear-gradient(180deg,#fff,#f2f6ff)}
+.unit .no{font-size:12px;font-weight:700;color:var(--brand);letter-spacing:1px}
+.unit .topic{font-size:16px;font-weight:700;margin:2px 0 4px}
+.unit .art{font-size:12px;color:var(--muted);min-height:36px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.unit .meta{margin-top:10px;font-size:12px;color:var(--brand-deep);display:flex;justify-content:space-between}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-top:18px;box-shadow:var(--shadow)}
+.seg{display:inline-flex;background:#eef3fa;border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:8px;font-size:13px;color:var(--muted);cursor:pointer}
+.seg button.on{background:#fff;color:var(--brand-deep);font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.btn{border:0;border-radius:10px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer;background:var(--brand);color:#fff;transition:.15s}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.ghost{background:#eef3fa;color:var(--brand-deep)}
+.btn.small{padding:7px 13px}
+.spacer{flex:1}
+.chk{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+.chk input{accent-color:var(--brand);width:15px;height:15px}
+.progress-wrap{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;box-shadow:var(--shadow)}
+.pline{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:8px}
+.ptrack{height:8px;background:#e9eef6;border-radius:99px;overflow:hidden}
+.pfill{height:100%;width:0;background:linear-gradient(90deg,#2563eb,#0ea5e9);border-radius:99px;transition:width .35s}
+.score{display:none;margin-top:16px;border-radius:16px;padding:20px 24px;background:linear-gradient(135deg,#e8f8f1,#f2fbff);border:1px solid #cdeede}
+.score.show{display:block}
+.score h3{margin:0 0 6px;font-size:20px}
+.score p{margin:0;font-size:13px;color:var(--muted)}
+.score .big{font-size:30px;font-weight:800;color:var(--ok)}
+.quiz{margin-top:18px;display:grid;gap:14px}
+.q{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow);border-left:4px solid transparent}
+.q.correct{border-left-color:var(--ok)}
+.q.wrong{border-left-color:var(--no)}
+.q.skipped{border-left-color:var(--warn)}
+.qhead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.qnum{width:28px;height:28px;flex:0 0 28px;border-radius:9px;background:var(--brand-soft);color:var(--brand-deep);font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.qtag{font-size:12px;color:var(--muted)}
+.qstate{margin-left:auto;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;display:none}
+.qstate.show{display:inline-block}
+.qstate.ok{background:var(--ok-soft);color:var(--ok)}
+.qstate.no{background:var(--no-soft);color:var(--no)}
+.qstate.warn{background:#fff5e6;color:var(--warn)}
+.sentence{font-family:Georgia,"Times New Roman",serif;font-size:16px;line-height:2.05;color:#26364a}
+.blank{font-family:inherit;font-size:15px;border:0;border-bottom:2px solid var(--brand);background:var(--brand-soft);color:var(--brand-deep);border-radius:6px 6px 0 0;padding:3px 8px;margin:0 3px;min-width:90px;text-align:center;outline:none;transition:.15s}
+.blank:focus{background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+.blank.ok{border-color:var(--ok);background:var(--ok-soft);color:var(--ok);font-weight:700}
+.blank.no{border-color:var(--no);background:var(--no-soft);color:var(--no);text-decoration:line-through}
+.feedback{display:none;margin-top:12px;padding:12px 14px;border-radius:10px;background:#f7f9fc;border:1px solid var(--line);font-size:13px}
+.feedback.show{display:block}
+.feedback .ans{font-family:Georgia,serif;font-size:15px;font-weight:700;color:var(--brand-deep)}
+.feedback .pos{color:var(--muted);margin-left:6px}
+.feedback .cn{display:block;margin-top:4px;color:#34495e}
+.feedback .tip{display:block;margin-top:6px;color:var(--warn);font-size:12px}
+.feedback .full{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-family:Georgia,serif;color:#4a5b70;font-size:13px}
+.actions{margin-top:20px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.single{display:none}
+.single.show{display:block}
+.single .q{margin-top:18px}
+.single .nav{margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.single .counter{font-size:13px;color:var(--muted)}
+.note{margin-top:28px;font-size:12px;color:var(--muted);line-height:1.8;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px}
+.note b{color:var(--ink)}
+@media(max-width:640px){
+  .units{grid-template-columns:1fr}
+  .wrap{padding:16px 12px 40px}
+  .hero{padding:22px 20px}
+  .q{padding:14px}
+  .sentence{font-size:15px}
+  .bar{gap:8px}
+}
+</style>
+<link rel="stylesheet" href="study.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>英语词汇 · 语境填空</h1>
+    <p>根据《初级英语报刊阅读教程》Text A 原句，填入所缺的单词或短语。</p>
+    <span class="tag" id="heroTag">共 73 个词汇 · 3 篇课文</span>
+  </div>
+
+  <div class="coin-bar">
+    <div class="cb-left">
+      <div class="coin-ico">◎</div>
+      <div><div class="cb-label">我的金币（全站通用）</div><div class="cb-num" id="vocabCoinNum">0</div></div>
+      <span class="cb-earn" id="vocabCoinEarned"></span>
+    </div>
+    <div class="cb-right">
+      <a class="cb-link" href="index.html">学习中心</a>
+      <a class="cb-shop" href="index.html#shop">🎁 金币商店</a>
+    </div>
+  </div>
+
+  <div class="section-title">选择单元</div>
+  <div class="units" id="unitCards"></div>
+
+  <div class="bar">
+    <div class="seg" id="modeSeg">
+      <button class="on" data-mode="exam">整卷测验</button>
+      <button data-mode="single">逐题练习</button>
+    </div>
+    <label class="chk"><input id="hintChk" type="checkbox"> 显示首字母提示</label>
+    <div class="spacer"></div>
+    <button class="btn ghost small" id="resetBtn">重置本单元</button>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="pline"><span id="progressLabel">进度 0 / 18</span><span id="rateLabel">正确率 —</span></div>
+    <div class="ptrack"><div class="pfill" id="pfill"></div></div>
+  </div>
+
+  <div class="score" id="scoreBox"></div>
+
+  <div id="examView">
+    <div class="quiz" id="quizList"></div>
+    <div class="actions">
+      <button class="btn" id="submitBtn">提交批改</button>
+      <button class="btn ghost" id="wrongBtn" style="display:none">只重练错题</button>
+      <button class="btn ghost" id="againBtn" style="display:none">重新作答</button>
+    </div>
+  </div>
+
+  <div class="single" id="singleView">
+    <div id="singleCard"></div>
+    <div class="nav">
+      <span class="counter" id="singleCounter"></span>
+      <div style="display:flex; gap:10px">
+        <button class="btn ghost small" id="singleSkip">跳过</button>
+        <button class="btn" id="singleCheck">检查答案</button>
+        <button class="btn" id="singleNext" style="display:none">下一题</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>使用说明</b>：每个空格对应词汇表中的一个词在课文原句里的实际形式（可能带 -s / -ed / -ing 等词形变化）。填写后提交批改，系统会给出正确答案、词性、中文释义与完整原句；填词汇表原形也算正确，并会提示注意文中词形。批改不区分大小写。<br>
+    <b>金币规则</b>：与测量学答题、金币商店共用同一账户，答对一题 +10 金币，同一题只奖励一次；点击「重置本单元」后可重新刷该单元金币，已获得的金币和兑换券始终保留。<br>
+    <b>数据来源</b>：unit3.pdf、unit8.pdf、unit10.pdf 三份文档的 Text A 正文与 New words &amp; expressions 词汇表，共整理 73 个词汇、73 道语境填空题。
+  </div>
+</div>
+<script>
+var DATA = {"unit3":[{"word":"allegation","pos":"n.","defcn":"宣称；指控","answer":"allegations","sentence":"About 45% of the cases involve {{BLANK}} of sexual offenses, and most of the suspects identified so far are from immigrant backgrounds, according to figures released by the police the previous day, when the number of complaints stood at 553.","orig":"About 45% of the cases involve allegations of sexual offenses, and most of the suspects identified so far are from immigrant backgrounds, according to figures released by the police the previous day, when the number of complaints stood at 553."},{"word":"assailant","pos":"n.","defcn":"袭击者；攻击者","answer":"assailants","sentence":"Reports that refugees were among the suspected {{BLANK}} have fueled doubts about the country’s open-door policy to asylum seekers and emboldened the government’s right-wing critics.","orig":"Reports that refugees were among the suspected assailants have fueled doubts about the country’s open-door policy to asylum seekers and emboldened the government’s right-wing critics."},{"word":"asylum","pos":"n.","defcn":"避难所；庇护；政治避难","answer":"asylum","sentence":"Nearly 1.1 million {{BLANK}} seekers were admitted into Germany last year.","orig":"Nearly 1.1 million asylum seekers were admitted into Germany last year."},{"word":"chancellor","pos":"n.","defcn":"（德国等一些欧洲国家的）总理或首相","answer":"chancellor","sentence":"But after the violence on New Year’s Eve, German {{BLANK}} Angela Merkel said that foreign criminals can and should be expelled.","orig":"But after the violence on New Year’s Eve, German Chancellor Angela Merkel said that foreign criminals can and should be expelled."},{"word":"convict","pos":"v.","defcn":"经陪审团或法官裁决后，宣判某人有罪","answer":"convicted","sentence":"Many asylum seekers {{BLANK}} of crimes have so far avoided deportation because of the danger they face in their home countries and other considerations.","orig":"Many asylum seekers convicted of crimes have so far avoided deportation because of the danger they face in their home countries and other considerations."},{"word":"deport","pos":"v.","defcn":"将（外国人）驱逐出境","answer":"deport","sentence":"The German government outlined proposals Tuesday to make it easier to {{BLANK}} foreign asylum seekers who commit crimes, in response to complaints that hundreds of women were groped, molested or robbed by a mob of men in Cologne on New Year’s Eve’.","orig":"The German government outlined proposals Tuesday to make it easier to deport foreign asylum seekers who commit crimes, in response to complaints that hundreds of women were groped, molested or robbed by a mob of men in Cologne on New Year’s Eve’."},{"word":"embolden","pos":"v.","defcn":"使有胆量；使有信心；鼓励","answer":"emboldened","sentence":"Reports that refugees were among the suspected assailants have fueled doubts about the country’s open-door policy to asylum seekers and {{BLANK}} the government’s right-wing critics.","orig":"Reports that refugees were among the suspected assailants have fueled doubts about the country’s open-door policy to asylum seekers and emboldened the government’s right-wing critics."},{"word":"expel","pos":"v.","defcn":"赶走；尤指驱逐出境","answer":"expelled","sentence":"But after the violence on New Year’s Eve, German Chancellor Angela Merkel said that foreign criminals can and should be {{BLANK}}.","orig":"But after the violence on New Year’s Eve, German Chancellor Angela Merkel said that foreign criminals can and should be expelled."},{"word":"file","pos":"v.","defcn":"向有关当局提交（法律文件、申请书）；提起诉讼","answer":"filed","sentence":"More than 560 criminal complaints have been {{BLANK}} in connection with the violence in Cologne, the city’s chief prosecutor, Ulrich Bremer, said Tuesday.","orig":"More than 560 criminal complaints have been filed in connection with the violence in Cologne, the city’s chief prosecutor, Ulrich Bremer, said Tuesday."},{"word":"grope","pos":"v.","defcn":"（违背他人意愿地）猥亵、乱摸","answer":"groped","sentence":"The German government outlined proposals Tuesday to make it easier to deport foreign asylum seekers who commit crimes, in response to complaints that hundreds of women were {{BLANK}}, molested or robbed by a mob of men in Cologne on New Year’s Eve’.","orig":"The German government outlined proposals Tuesday to make it easier to deport foreign asylum seekers who commit crimes, in response to complaints that hundreds of women were groped, molested or robbed by a mob of men in Cologne on New Year’s Eve’."},{"word":"larceny","pos":"n.","defcn":"盗窃罪","answer":"larceny","sentence":"Under the proposals put forward with unusual swiftness Tuesday, even a suspended sentence would be grounds to expel asylum seekers convicted of certain crimes, including homicide, rape, sexual assault, bodily harm and serial {{BLANK}}.","orig":"Under the proposals put forward with unusual swiftness Tuesday, even a suspended sentence would be grounds to expel asylum seekers convicted of certain crimes, including homicide, rape, sexual assault, bodily harm and serial larceny."},{"word":"molest","pos":"v.","defcn":"调戏（尤指妇女或小孩）；猥亵；性骚扰","answer":"molested","sentence":"The German government outlined proposals Tuesday to make it easier to deport foreign asylum seekers who commit crimes, in response to complaints that hundreds of women were groped, {{BLANK}} or robbed by a mob of men in Cologne on New Year’s Eve’.","orig":"The German government outlined proposals Tuesday to make it easier to deport foreign asylum seekers who commit crimes, in response to complaints that hundreds of women were groped, molested or robbed by a mob of men in Cologne on New Year’s Eve’."},{"word":"retaliatory","pos":"adj.","defcn":"报复性的","answer":"retaliatory","sentence":"The violence has resulted in a number of {{BLANK}} attacks against immigrants.","orig":"The violence has resulted in a number of retaliatory attacks against immigrants."},{"word":"serial","pos":"adj.","defcn":"（罪犯）连续作案的","answer":"serial","sentence":"Under the proposals put forward with unusual swiftness Tuesday, even a suspended sentence would be grounds to expel asylum seekers convicted of certain crimes, including homicide, rape, sexual assault, bodily harm and {{BLANK}} larceny.","orig":"Under the proposals put forward with unusual swiftness Tuesday, even a suspended sentence would be grounds to expel asylum seekers convicted of certain crimes, including homicide, rape, sexual assault, bodily harm and serial larceny."},{"word":"staunchly","pos":"adv.","defcn":"忠诚地；坚定可靠地","answer":"staunchly","sentence":"Merkel has {{BLANK}} defended Germany’s welcoming stance toward the migrants who have been pouring into Europe from Syria and other troubled countries in the Middle East, Asia and Africa.","orig":"Merkel has staunchly defended Germany’s welcoming stance toward the migrants who have been pouring into Europe from Syria and other troubled countries in the Middle East, Asia and Africa."},{"word":"suspend","pos":"v.","defcn":"（律）（法官或法庭做出的）暂缓执行","answer":"suspended","sentence":"Under the proposals put forward with unusual swiftness Tuesday, even a {{BLANK}} sentence would be grounds to expel asylum seekers convicted of certain crimes, including homicide, rape, sexual assault, bodily harm and serial larceny.","orig":"Under the proposals put forward with unusual swiftness Tuesday, even a suspended sentence would be grounds to expel asylum seekers convicted of certain crimes, including homicide, rape, sexual assault, bodily harm and serial larceny."},{"word":"swell","pos":"v.","defcn":"在强度、数目、数量、体积方面逐渐扩大","answer":"swelled","sentence":"But her government has started to impose restrictions as the number of people arriving at the country’s borders has {{BLANK}}.","orig":"But her government has started to impose restrictions as the number of people arriving at the country’s borders has swelled."},{"word":"swiftness","pos":"n.","defcn":"迅速；敏捷","answer":"swiftness","sentence":"Under the proposals put forward with unusual {{BLANK}} Tuesday, even a suspended sentence would be grounds to expel asylum seekers convicted of certain crimes, including homicide, rape, sexual assault, bodily harm and serial larceny.","orig":"Under the proposals put forward with unusual swiftness Tuesday, even a suspended sentence would be grounds to expel asylum seekers convicted of certain crimes, including homicide, rape, sexual assault, bodily harm and serial larceny."}],"unit8":[{"word":"aggressor","pos":"n.","defcn":"挑衅者；侵略者；侵略国","answer":"aggressors","sentence":"One woman began using the hashtag Saturday as a response to the hashtag # notallmen, which had been used to argue that men should not be universally portrayed as sexist {{BLANK}}.","orig":"One woman began using the hashtag Saturday as a response to the hashtag # notallmen, which had been used to argue that men should not be universally portrayed as sexist aggressors."},{"word":"backlash","pos":"n.","defcn":"（尤指人们对社会或政治发展的）强烈反对","answer":"backlash","sentence":"Even as the hashtag continued to be one of the top trends on Twitter on Monday, used with more than 1 million postings, there was considerable {{BLANK}}, with some saying it portrayed men unfairly and urging a more universal message.","orig":"Even as the hashtag continued to be one of the top trends on Twitter on Monday, used with more than 1 million postings, there was considerable backlash, with some saying it portrayed men unfairly and urging a more universal message."},{"word":"buttock","pos":"n.","defcn":"臀部","answer":"buttocks","sentence":"At some parties, several women said, their {{BLANK}} have been grabbed at the entry door.","orig":"At some parties, several women said, their buttocks have been grabbed at the entry door."},{"word":"caricature","pos":"n.","defcn":"漫画；夸张性或讽刺性描述","answer":"caricature","sentence":"For many women on this campus, the attacks were like a nightmare {{BLANK}} of the safety concerns they deal with regularly.","orig":"For many women on this campus, the attacks were like a nightmare caricature of the safety concerns they deal with regularly."},{"word":"catcall","pos":"n.","defcn":"表示反对的嘘声、尖叫、怪叫","answer":"catcalls","sentence":"ISLA VISTA, Calif.—When a gunman obsessed with grievances toward women turned a postcard-perfect college town into a mass-murder scene last week, he did more than leave women here thinking of {{BLANK}}, leers and fears of sexual violence that have them traveling in packs and carrying pepper spray.","orig":"ISLA VISTA, Calif.—When a gunman obsessed with grievances toward women turned a postcard-perfect college town into a mass-murder scene last week, he did more than leave women here thinking of catcalls, leers and fears of sexual violence that have them traveling in packs and carrying pepper spray."},{"word":"clique","pos":"n.","defcn":"派系；小集团；小圈子","answer":"cliques","sentence":"“We don’t walk in groups because we like being in {{BLANK}}; we have real concerns,” she said.","orig":"“We don’t walk in groups because we like being in cliques; we have real concerns,” she said."},{"word":"compassion","pos":"n.","defcn":"怜悯；同情","answer":"compassion","sentence":"“Yes, we have to have {{BLANK}}, and we don’t know what this perpetrator was going through,” she said, “but there are underlying issues here.","orig":"“Yes, we have to have compassion, and we don’t know what this perpetrator was going through,” she said, “but there are underlying issues here."},{"word":"denounce","pos":"v.","defcn":"谴责；痛斥","answer":"denounce","sentence":"A group of University of California, Santa Barbara, students marched Monday to {{BLANK}} the attack and what they call common attitudes of hostility toward women.","orig":"A group of University of California, Santa Barbara, students marched Monday to denounce the attack and what they call common attitudes of hostility toward women."},{"word":"desensitize","pos":"v.","defcn":"使（人）对残暴行为麻木不仁","answer":"desensitized","sentence":"“We've become so {{BLANK}} to it that we don’t even flinch most of the time.","orig":"“We've become so desensitized to it that we don’t even flinch most of the time."},{"word":"flinch","pos":"v.","defcn":"退缩；畏缩","answer":"flinch","sentence":"“We've become so desensitized to it that we don’t even {{BLANK}} most of the time.","orig":"“We've become so desensitized to it that we don’t even flinch most of the time."},{"word":"grievance","pos":"n.","defcn":"怨愤；不满；不平","answer":"grievances","sentence":"ISLA VISTA, Calif.—When a gunman obsessed with {{BLANK}} toward women turned a postcard-perfect college town into a mass-murder scene last week, he did more than leave women here thinking of catcalls, leers and fears of sexual violence that have them traveling in packs and carrying pepper spray.","orig":"ISLA VISTA, Calif.—When a gunman obsessed with grievances toward women turned a postcard-perfect college town into a mass-murder scene last week, he did more than leave women here thinking of catcalls, leers and fears of sexual violence that have them traveling in packs and carrying pepper spray."},{"word":"harassment","pos":"n.","defcn":"骚扰；烦扰","answer":"harassment","sentence":"On Twitter and Facebook, women voiced their experiences with verbal and physical {{BLANK}} and abuse.","orig":"On Twitter and Facebook, women voiced their experiences with verbal and physical harassment and abuse."},{"word":"hashtag","pos":"n.","defcn":"社交媒体中用来标注线索主题的标签","answer":"hashtag","sentence":"The user credited with beginning the {{BLANK}} apparently shut down her account after saying that she had been repeatedly harassed online during the weekend.","orig":"The user credited with beginning the hashtag apparently shut down her account after saying that she had been repeatedly harassed online during the weekend."},{"word":"high-profile","pos":"adj.","defcn":"引人注目的；备受关注的","answer":"high-profile","sentence":"A {{BLANK}} gang rape this spring prompted widespread concerns about safety, and an outsize reputation for alcohol-fueled parties led some to wonder if the beachside campus culture in any way played into the violence.","orig":"A high-profile gang rape this spring prompted widespread concerns about safety, and an outsize reputation for alcohol-fueled parties led some to wonder if the beachside campus culture in any way played into the violence."},{"word":"incessant","pos":"adj.","defcn":"连续不断的；没完没了的","answer":"incessantly","sentence":"In dozens of interviews, women voiced concerns about {{BLANK}} hearing jokes about rape or what physical features make a woman desirable.","orig":"In dozens of interviews, women voiced concerns about incessantly hearing jokes about rape or what physical features make a woman desirable."},{"word":"lewd","pos":"adj.","defcn":"下流的；淫荡的","answer":"lewd","sentence":"Of course, they say, a {{BLANK}} look is not the same as a sexual assault.","orig":"Of course, they say, a lewd look is not the same as a sexual assault."},{"word":"manifesto","pos":"n.","defcn":"宣言；声明","answer":"manifesto","sentence":"But many women interviewed on this campus and commenting online said that some of the attitudes the gunman, Elliot Rodger, expressed against women in his perverse {{BLANK}} of rage and frustration are widely accepted and part of mainstream culture.","orig":"But many women interviewed on this campus and commenting online said that some of the attitudes the gunman, Elliot Rodger, expressed against women in his perverse manifesto of rage and frustration are widely accepted and part of mainstream culture."},{"word":"negotiation","pos":"n.","defcn":"谈判；协商；磋商","answer":"negotiation","sentence":"There were postings from some who said they wore fake wedding rings to avoid advances from men and others who said that saying no to a man “was only the start of {{BLANK}}. ”","orig":"There were postings from some who said they wore fake wedding rings to avoid advances from men and others who said that saying no to a man “was only the start of negotiation. ”"},{"word":"obsess","pos":"v.","defcn":"（一般作 be obsessed）迷住；使心神不宁","answer":"obsessed","sentence":"ISLA VISTA, Calif.—When a gunman {{BLANK}} with grievances toward women turned a postcard-perfect college town into a mass-murder scene last week, he did more than leave women here thinking of catcalls, leers and fears of sexual violence that have them traveling in packs and carrying pepper spray.","orig":"ISLA VISTA, Calif.—When a gunman obsessed with grievances toward women turned a postcard-perfect college town into a mass-murder scene last week, he did more than leave women here thinking of catcalls, leers and fears of sexual violence that have them traveling in packs and carrying pepper spray."},{"word":"outsize","pos":"adj.","defcn":"超大型的；极大的","answer":"outsize","sentence":"An {{BLANK}} reputation for alcohol-fueled parties led some to wonder if the beachside campus culture in any way played into the violence.","orig":"An outsize reputation for alcohol-fueled parties led some to wonder if the beachside campus culture in any way played into the violence."},{"word":"palpable","pos":"adj.","defcn":"触摸得到的；明显可感的","answer":"palpable","sentence":"This act does not represent our campus at all, but at the same time, there’s a {{BLANK}} sense that there needs to be more dialogue about the factors that led to it.","orig":"This act does not represent our campus at all, but at the same time, there’s a palpable sense that there needs to be more dialogue about the factors that led to it."},{"word":"perpetrator","pos":"n.","defcn":"行凶者；作恶者","answer":"perpetrator","sentence":"“Yes, we have to have compassion, and we don’t know what this {{BLANK}} was going through,” she said, “but there are underlying issues here.","orig":"“Yes, we have to have compassion, and we don’t know what this perpetrator was going through,” she said, “but there are underlying issues here."},{"word":"perverse","pos":"adj.","defcn":"（人或其行为）故意作对的；一意孤行的","answer":"perverse","sentence":"But many women interviewed on this campus and commenting online said that some of the attitudes the gunman, Elliot Rodger, expressed against women in his {{BLANK}} manifesto of rage and frustration are widely accepted and part of mainstream culture.","orig":"But many women interviewed on this campus and commenting online said that some of the attitudes the gunman, Elliot Rodger, expressed against women in his perverse manifesto of rage and frustration are widely accepted and part of mainstream culture."},{"word":"plea","pos":"n.","defcn":"恳求；请求","answer":"pleas","sentence":"They spoke of law enforcement and_ school administrators ignoring {{BLANK}} for help.","orig":"They spoke of law enforcement and_ school administrators ignoring pleas for help."},{"word":"rampage","pos":"v.","defcn":"横冲直撞；狂暴冲撞","answer":"rampage","sentence":"“If we don’t talk misogyny now, when are we going to talk about it?” Nancy Yang, a second-year global studies major, said as she stood a few feet from a memorial created in the wake of the {{BLANK}} Friday night that left six dead plus the gunman and 13 injured.","orig":"“If we don’t talk misogyny now, when are we going to talk about it?” Nancy Yang, a second-year global studies major, said as she stood a few feet from a memorial created in the wake of the rampage Friday night that left six dead plus the gunman and 13 injured."},{"word":"reverberate","pos":"v.","defcn":"（巨大声响）回响；发出回声","answer":"reverberated","sentence":"At the University of California, Santa Barbara, and on social media, the attack has set off an anguished conversation about the ways women are perceived sexually and the violence against them that has {{BLANK}} around the country.","orig":"At the University of California, Santa Barbara, and on social media, the attack has set off an anguished conversation about the ways women are perceived sexually and the violence against them that has reverberated around the country."},{"word":"sorority","pos":"n.","defcn":"（北美）大专院校的女学生联谊会","answer":"sorority","sentence":"Clerides, a member of a {{BLANK}}, said she was not alone in her worries.","orig":"Clerides, a member of a sorority, said she was not alone in her worries."}],"unit10":[{"word":"arena","pos":"n.","defcn":"竞争场所；活动舞台","answer":"arena","sentence":"“Like a lot of things after 9/11, they just went on a hiring binge, and in the technical {{BLANK}} young, smart nerds were in high demand,” a former U.S. intelligence official said.","orig":"“Like a lot of things after 9/11, they just went on a hiring binge, and in the technical arena young, smart nerds were in high demand,” a former U.S. intelligence official said."},{"word":"backlash","pos":"n.","defcn":"激烈反对；强烈反弹","answer":"backlash","sentence":"More broadly, the CIA and the NSA may be forced to reexamine their relationships with contractors, who were employed in roles ranging from technical support to paramilitary operations before concerns about the outsourcing of such sensitive assignments prompted a {{BLANK}} in Congress and pledges from the agencies to begin thinning their contracting ranks.","orig":"More broadly, the CIA and the NSA may be forced to reexamine their relationships with contractors, who were employed in roles ranging from technical support to paramilitary operations before concerns about the outsourcing of such sensitive assignments prompted a backlash in Congress and pledges from the agencies to begin thinning their contracting ranks."},{"word":"battalion","pos":"n.","defcn":"一大群；大批","answer":"battalions","sentence":"“There were {{BLANK}} of them.”","orig":"“There were battalions of them.”"},{"word":"beat back","pos":"phr.","defcn":"击退；驳回","answer":"beat back","sentence":"Greenwald “doesn’t have a clue how this thing works; neither did the person who released just enough information to literally be dangerous,” Rogers said on ABC’s “This Week,” adding: “I absolutely think [the leaker ] should be prosecuted. ” Senate Intelligence Committee Chairman Dianne Feinstein (D-Calif. ) agreed that whoever leaked the information should be prosecuted, and she sought to {{BLANK}} media reports suggesting that the Obama administration overplayed the impact of the programs.","orig":"Greenwald “doesn’t have a clue how this thing works; neither did the person who released just enough information to literally be dangerous,” Rogers said on ABC’s “This Week,” adding: “I absolutely think [the leaker ] should be prosecuted. ” Senate Intelligence Committee Chairman Dianne Feinstein (D-Calif. ) agreed that whoever leaked the information should be prosecuted, and she sought to beat back media reports suggesting that the Obama administration overplayed the impact of the programs."},{"word":"binge","pos":"n.","defcn":"放纵；无节制的一段时期","answer":"binge","sentence":"“Like a lot of things after 9/11, they just went on a hiring {{BLANK}}, and in the technical arena young, smart nerds were in high demand,” a former U.S. intelligence official said.","orig":"“Like a lot of things after 9/11, they just went on a hiring binge, and in the technical arena young, smart nerds were in high demand,” a former U.S. intelligence official said."},{"word":"credential","pos":"n.","defcn":"证明；资历；证件","answer":"credentials","sentence":"One former CIA official said that it was extremely unusual for the agency to have hired someone with such thin academic {{BLANK}}, particularly for a technical job, and that the terms Snowden used to describe his agency positions did not match internal job descriptions.","orig":"One former CIA official said that it was extremely unusual for the agency to have hired someone with such thin academic credentials, particularly for a technical job, and that the terms Snowden used to describe his agency positions did not match internal job descriptions."},{"word":"declassify","pos":"v.","defcn":"销密（正式宣布文件不再保密）","answer":"declassified","sentence":"She noted that she could talk about those two cases because they have been {{BLANK}}, but she suggested that the surveillance programs also assisted in other terrorism-related cases.","orig":"She noted that she could talk about those two cases because they have been declassified, but she suggested that the surveillance programs also assisted in other terrorism-related cases."},{"word":"extradition","pos":"n.","defcn":"引渡","answer":"extradition","sentence":"Although any {{BLANK}} proceeding could take months or even years, experts said Snowden has not put himself in a favorable position.","orig":"Although any extradition proceeding could take months or even years, experts said Snowden has not put himself in a favorable position."},{"word":"figuratively","pos":"adv.","defcn":"比喻地","answer":"figuratively","sentence":"“For me, it is literally—not {{BLANK}}—gut-wrenching to see this happen because of the huge, grave damage it does to our intelligence capabilities,” Clapper said.","orig":"“For me, it is literally—not figuratively—gut-wrenching to see this happen because of the huge, grave damage it does to our intelligence capabilities,” Clapper said."},{"word":"gut-wrenching","pos":"adj.","defcn":"带来精神痛苦的；令人揪心的","answer":"gut-wrenching","sentence":"“For me, it is literally—not figuratively—{{BLANK}} to see this happen because of the huge, grave damage it does to our intelligence capabilities,” Clapper said.","orig":"“For me, it is literally—not figuratively—gut-wrenching to see this happen because of the huge, grave damage it does to our intelligence capabilities,” Clapper said."},{"word":"hyperbole","pos":"n.","defcn":"夸张法；夸大","answer":"hyperbole","sentence":"Clapper, in an interview with NBC that aired Saturday night, condemned the leaker’s actions but also sought to spotlight the journalists who first reported the programs, calling their disclosures irresponsible and full of “{{BLANK}}.”","orig":"Clapper, in an interview with NBC that aired Saturday night, condemned the leaker’s actions but also sought to spotlight the journalists who first reported the programs, calling their disclosures irresponsible and full of “hyperbole.”"},{"word":"intimidate","pos":"v.","defcn":"恐吓；威胁","answer":"intimidate","sentence":"“Allowing the U.S. government to {{BLANK}} its people with threats of retaliation for revealing wrongdoing is contrary to the public interest.”","orig":"“Allowing the U.S. government to intimidate its people with threats of retaliation for revealing wrongdoing is contrary to the public interest.”"},{"word":"literally","pos":"adv.","defcn":"实实在在地；字面意义上","answer":"literally","sentence":"Greenwald “doesn’t have a clue how this thing works; neither did the person who released just enough information to {{BLANK}} be dangerous,” Rogers said on ABC’s “This Week,” adding: “I absolutely think [the leaker ] should be prosecuted. ” Senate Intelligence Committee Chairman Dianne Feinstein (D-Calif. ) agreed that whoever leaked the information should be prosecuted, and she sought to beat back media reports suggesting that the Obama administration overplayed the impact of the programs.","orig":"Greenwald “doesn’t have a clue how this thing works; neither did the person who released just enough information to literally be dangerous,” Rogers said on ABC’s “This Week,” adding: “I absolutely think [the leaker ] should be prosecuted. ” Senate Intelligence Committee Chairman Dianne Feinstein (D-Calif. ) agreed that whoever leaked the information should be prosecuted, and she sought to beat back media reports suggesting that the Obama administration overplayed the impact of the programs."},{"word":"live up to","pos":"phr.","defcn":"履行；达到（要求或期望）","answer":"live up to","sentence":"He said there was no single event that spurred his decision to leak the information, but he said President Obama has failed to {{BLANK}} his pledges of transparency.","orig":"He said there was no single event that spurred his decision to leak the information, but he said President Obama has failed to live up to his pledges of transparency."},{"word":"nerd","pos":"n.","defcn":"电脑高手；书呆子","answer":"nerds","sentence":"“Like a lot of things after 9/11, they just went on a hiring binge, and in the technical arena young, smart {{BLANK}} were in high demand,” a former U.S. intelligence official said.","orig":"“Like a lot of things after 9/11, they just went on a hiring binge, and in the technical arena young, smart nerds were in high demand,” a former U.S. intelligence official said."},{"word":"out","pos":"v.","defcn":"暴露；使公开","answer":"outed","sentence":"“The fact that he {{BLANK}} himself and basically said, from what I understand he has said, ‘I feel very comfortable with what I have done’... that’s not going to help him in his extradition contest,” said Douglas McNabb, a lawyer and extradition expert.","orig":"“The fact that he outed himself and basically said, from what I understand he has said, ‘I feel very comfortable with what I have done’... that’s not going to help him in his extradition contest,” said Douglas McNabb, a lawyer and extradition expert."},{"word":"outsource","pos":"v.","defcn":"外包","answer":"outsourcing","sentence":"More broadly, the CIA and the NSA may be forced to reexamine their relationships with contractors, who were employed in roles ranging from technical support to paramilitary operations before concerns about the {{BLANK}} of such sensitive assignments prompted a backlash in Congress and pledges from the agencies to begin thinning their contracting ranks.","orig":"More broadly, the CIA and the NSA may be forced to reexamine their relationships with contractors, who were employed in roles ranging from technical support to paramilitary operations before concerns about the outsourcing of such sensitive assignments prompted a backlash in Congress and pledges from the agencies to begin thinning their contracting ranks."},{"word":"paramilitary","pos":"adj.","defcn":"起军事辅助作用的；准军事的","answer":"paramilitary","sentence":"More broadly, the CIA and the NSA may be forced to reexamine their relationships with contractors, who were employed in roles ranging from technical support to {{BLANK}} operations before concerns about the outsourcing of such sensitive assignments prompted a backlash in Congress and pledges from the agencies to begin thinning their contracting ranks.","orig":"More broadly, the CIA and the NSA may be forced to reexamine their relationships with contractors, who were employed in roles ranging from technical support to paramilitary operations before concerns about the outsourcing of such sensitive assignments prompted a backlash in Congress and pledges from the agencies to begin thinning their contracting ranks."},{"word":"plaintiff","pos":"n.","defcn":"原告","answer":"plaintiffs","sentence":"Clapper’, the Supreme Court dismissed a lawsuit against the mass collection of phone records because the {{BLANK}} could not prove exactly what the program did or that they were personally subject to surveillance.","orig":"Clapper’, the Supreme Court dismissed a lawsuit against the mass collection of phone records because the plaintiffs could not prove exactly what the program did or that they were personally subject to surveillance."},{"word":"precedent","pos":"n.","defcn":"先例；前例","answer":"precedent","sentence":"A 29-year-old man who says he is a former undercover CIA employee said Sunday that he was the principal source of recent disclosures about top-secret National Security Agency programs, exposing himself to possible prosecution in an acknowledgment that had little if any {{BLANK}} in the long history of U.S. intelligence leaks.","orig":"A 29-year-old man who says he is a former undercover CIA employee said Sunday that he was the principal source of recent disclosures about top-secret National Security Agency programs, exposing himself to possible prosecution in an acknowledgment that had little if any precedent in the long history of U.S. intelligence leaks."},{"word":"retaliation","pos":"n.","defcn":"报复","answer":"retaliation","sentence":"“Allowing the U.S. government to intimidate its people with threats of {{BLANK}} for revealing wrongdoing is contrary to the public interest.”","orig":"“Allowing the U.S. government to intimidate its people with threats of retaliation for revealing wrongdoing is contrary to the public interest.”"},{"word":"revelation","pos":"n.","defcn":"泄露；揭露（使人知晓秘密）","answer":"revelation","sentence":"Current and former U.S. intelligence officials said the {{BLANK}} of Snowden’s role in the leaks will lead to a sweeping reexamination of security measures at the CIA and the NSA, and they described his decision to come forward as a stunning conclusion to a week of disclosures that rattled the intelligence community.","orig":"Current and former U.S. intelligence officials said the revelation of Snowden’s role in the leaks will lead to a sweeping reexamination of security measures at the CIA and the NSA, and they described his decision to come forward as a stunning conclusion to a week of disclosures that rattled the intelligence community."},{"word":"semiautonomous territory","pos":"n.","defcn":"半自治区","answer":"semiautonomous territory","sentence":"Snowden said he is seeking “asylum from any countries that believe in free speech and oppose the victimization of global privacy,” but the law appears to provide for his extradition from Hong Kong, a {{BLANK}} of China, to the United States.","orig":"Snowden said he is seeking “asylum from any countries that believe in free speech and oppose the victimization of global privacy,” but the law appears to provide for his extradition from Hong Kong, a semiautonomous territory of China, to the United States."},{"word":"spur","pos":"v.","defcn":"促使；刺激","answer":"spurred","sentence":"He said there was no single event that {{BLANK}} his decision to leak the information, but he said President Obama has failed to live up to his pledges of transparency.","orig":"He said there was no single event that spurred his decision to leak the information, but he said President Obama has failed to live up to his pledges of transparency."},{"word":"stint","pos":"n.","defcn":"一段工作时间","answer":"stint","sentence":"Snowden’s claim to have been placed under diplomatic cover for a position in Switzerland after an apparently brief {{BLANK}} at the CIA as a systems administrator also raised suspicion.","orig":"Snowden’s claim to have been placed under diplomatic cover for a position in Switzerland after an apparently brief stint at the CIA as a systems administrator also raised suspicion."},{"word":"thwart","pos":"v.","defcn":"挫败；阻遏","answer":"thwarting","sentence":"Soon after, though, reporters noted that public documents suggested that regular police work was responsible for {{BLANK}} the attack, rather than a secret government intelligence program.","orig":"Soon after, though, reporters noted that public documents suggested that regular police work was responsible for thwarting the attack, rather than a secret government intelligence program."},{"word":"undercover","pos":"adj.","defcn":"密探的；秘密调查的","answer":"undercover","sentence":"A 29-year-old man who says he is a former {{BLANK}} CIA employee said Sunday that he was the principal source of recent disclosures about top-secret National Security Agency programs, exposing himself to possible prosecution in an acknowledgment that had little if any precedent in the long history of U.S. intelligence leaks.","orig":"A 29-year-old man who says he is a former undercover CIA employee said Sunday that he was the principal source of recent disclosures about top-secret National Security Agency programs, exposing himself to possible prosecution in an acknowledgment that had little if any precedent in the long history of U.S. intelligence leaks."},{"word":"unmask","pos":"v.","defcn":"揭露；揭开真面目","answer":"unmasked","sentence":"Edward Snowden, a tech specialist who has contracted for the NSA and works for the consulting firm Booz Allen Hamilton, {{BLANK}} himself as a source after a string of stories in The Washington Post and The Guardian that detailed previously unknown U.S. surveillance programs.","orig":"Edward Snowden, a tech specialist who has contracted for the NSA and works for the consulting firm Booz Allen Hamilton, unmasked himself as a source after a string of stories in The Washington Post and The Guardian that detailed previously unknown U.S. surveillance programs."}]};
+var UNITS = [
+  {id:'unit3', no:'UNIT 3', topic:'News Lead', art:'Germany Moves to Make It Easier to Deport Migrants Who Commit Crimes'},
+  {id:'unit8', no:'UNIT 8', topic:'Picture Application', art:'California Gunman’s Attack Spurs Raw Talk on Misogyny'},
+  {id:'unit10', no:'UNIT 10', topic:'Reporter Attitude', art:'Edward Snowden Comes Forward as Source of NSA Leaks'}
+];
+function qid(q){ return S.unit + '::' + q.word; }
+function renderCoins(){
+  var n=document.getElementById('vocabCoinNum'); if(n) n.textContent=Coin.coins();
+  var e=document.getElementById('vocabCoinEarned'); if(e) e.textContent='累计获得 '+Coin.earned()+' 金币';
+}
+var S = {
+  unit:'unit3', mode:'exam', hint:false, graded:false, wrongOnly:false,
+  items:[], results:[], prevResults:[], idx:0, checked:false, gain:0
+};
+
+function el(tag, cls, txt){
+  var e=document.createElement(tag);
+  if(cls) e.className=cls;
+  if(txt!==undefined && txt!==null) e.textContent=txt;
+  return e;
+}
+function norm(v){
+  return String(v||'').trim().toLowerCase().replace(/[\s_]+/g,'').replace(/[’']/g,'');
+}
+function lev(a,b){
+  var m=a.length,n=b.length,i,j,prev=[],cur=[];
+  for(j=0;j<=n;j++) prev[j]=j;
+  for(i=1;i<=m;i++){
+    cur[0]=i;
+    for(j=1;j<=n;j++) cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a.charAt(i-1)===b.charAt(j-1)?0:1));
+    prev=cur.slice();
+  }
+  return prev[n];
+}
+function judge(input, q){
+  var v=norm(input);
+  if(!v) return {status:'skipped', msg:'未作答', input:''};
+  if(v===norm(q.answer)) return {status:'correct', msg:'正确', input:v};
+  if(v===norm(q.word)) return {status:'correct', msg:'正确（词形提示）', tip:'词汇表原形正确；本句实际用的是 ' + q.answer + '，注意词形变化。', input:v};
+  if(lev(v,norm(q.answer))<=1 || lev(v,norm(q.word))<=1) return {status:'wrong', msg:'拼写接近', tip:'很接近了，注意核对拼写。', input:v};
+  return {status:'wrong', msg:'错误', input:v};
+}
+function clsOf(status){ return status==='correct'?'ok':(status==='skipped'?'warn':'no'); }
+function placeHolder(q){
+  if(!S.hint) return '填写单词';
+  var w=q.answer.replace(/[^A-Za-z\- ]/g,'');
+  return w.split(' ').map(function(p){
+    if(p.length<=1) return p;
+    return p.charAt(0) + new Array(p.length).join('_');
+  }).join(' ');
+}
+// 整卷草稿按页面、单元和练习类型分开保存。
+function draftKey(){
+  return location.pathname + ':draft:' + S.unit + (S.wrongOnly ? ':retry' : '');
+}
+var drafts = {};
+function draft(){
+  var key=draftKey();
+  if(!drafts[key]){
+    try { drafts[key]=JSON.parse(localStorage.getItem(key)); } catch(e){}
+    if(!Array.isArray(drafts[key])) drafts[key]=[];
+  }
+  return drafts[key];
+}
+function clearDraft(){
+  drafts[draftKey()]=[];
+  try { localStorage.removeItem(draftKey()); } catch(e){}
+}
+function draftProgress(){
+  var count=S.items.filter(function(q){return String(draft()[q._orig]||'').trim();}).length;
+  document.getElementById('progressLabel').textContent=(S.wrongOnly?'错题重练 · ':'')+'已填 '+count+' / '+S.items.length;
+  document.getElementById('pfill').style.width=(100*count/(S.items.length||1))+'%';
+  document.getElementById('rateLabel').textContent=count?(draft().temporary?'仅本页暂存':'草稿已保存'):'待批改';
+}
+function buildSentence(q, state, value){
+  var box=el('div','sentence');
+  var parts=q.sentence.split('{{BLANK}}');
+  box.appendChild(document.createTextNode(parts[0]));
+  if(!state){
+    var inp=el('input','blank');
+    inp.type='text';
+    inp.setAttribute('aria-label','第 '+(q._i+1)+' 题填空');
+    inp.autocapitalize='none';
+    if(S.mode==='exam'){
+      inp.value=draft()[q._orig]||'';
+      inp.oninput=function(){
+        var answers=draft();
+        answers[q._orig]=inp.value;
+        try { localStorage.setItem(draftKey(),JSON.stringify(answers)); answers.temporary=false; }
+        catch(e){ answers.temporary=true; }
+        draftProgress();
+      };
+    }
+    inp.setAttribute('autocomplete','off');
+    inp.setAttribute('spellcheck','false');
+    inp.setAttribute('placeholder',placeHolder(q));
+    inp.setAttribute('data-idx',String(q._i));
+    inp.style.width=Math.min(220,Math.max(80,(q.answer.length+2)*9))+'px';
+    box.appendChild(inp);
+  } else {
+    box.appendChild(el('span','blank ' + clsOf(state), q.answer));
+  }
+  box.appendChild(document.createTextNode(parts.length>1?parts[1]:''));
+  return box;
+}
+function feedbackNode(q,r){
+  var f=el('div','feedback show');
+  var line=el('div');
+  line.appendChild(el('span','ans',q.answer));
+  line.appendChild(el('span','pos','  ' + q.pos + ' · 词汇表：' + q.word));
+  f.appendChild(line);
+  f.appendChild(el('span','cn',q.defcn));
+  if(r.coin) f.appendChild(el('span','coinGain','+'+r.coin+' 金币 ◎'));
+  if(r.tip) f.appendChild(el('span','tip',r.tip));
+  if(r.status!=='correct'){
+    var full=el('div','full');
+    full.appendChild(document.createTextNode('完整原句：' + q.orig));
+    f.appendChild(full);
+  }
+  return f;
+}
+function stateTag(status,text){ return el('span','qstate show ' + clsOf(status),text); }
+function copy(q,i){ var c={}; for(var k in q) c[k]=q[k]; c._i=i; return c; }
+function loadItems(list){
+  S.items=list.map(function(q,i){return copy(q,i);});
+  S.results=new Array(S.items.length);
+  S.graded=false; S.checked=false; S.idx=0;
+}
+function renderUnits(){
+  var box=document.getElementById('unitCards'); box.textContent='';
+  UNITS.forEach(function(u){
+    var c=el('button','unit' + (S.unit===u.id?' active':''));
+    c.appendChild(el('div','no',u.no));
+    c.appendChild(el('div','topic',u.topic));
+    c.appendChild(el('div','art',u.art));
+    var meta=el('div','meta');
+    meta.appendChild(el('span',null,DATA[u.id].length + ' 个词汇'));
+    var done=0;
+    if(S.unit===u.id){ for(var i=0;i<S.results.length;i++){ if(S.results[i]) done++; } }
+    meta.appendChild(el('span',null,S.unit===u.id?('已答 ' + done):'点击进入'));
+    c.appendChild(meta);
+    c.onclick=function(){ if(S.unit===u.id) return; S.unit=u.id; resetUnit(false); };
+    box.appendChild(c);
+  });
+}
+function resetUnit(clearReward){
+  if(clearReward!==false) Coin.resetReward('vocab', S.unit+'::');
+  S.gain=0; S.wrongOnly=false; S.prevResults=[];
+  loadItems(DATA[S.unit]);
+  document.getElementById('wrongBtn').style.display='none';
+  document.getElementById('againBtn').style.display='none';
+  document.getElementById('scoreBox').className='score';
+  document.getElementById('submitBtn').disabled=false;
+  renderUnits(); render(); renderCoins();
+}
+function render(){
+  document.getElementById('examView').style.display = S.mode==='exam'?'block':'none';
+  document.getElementById('singleView').className = S.mode==='single'?'single show':'single';
+  if(S.mode==='exam') renderExam(); else renderSingle();
+  updateProgress();
+}
+function renderExam(){
+  var list=document.getElementById('quizList'); list.textContent='';
+  S.items.forEach(function(q,i){
+    var r=S.results[i];
+    var card=el('div','q' + (S.graded?(' ' + (r.status==='correct'?'correct':'wrong')):''));
+    var head=el('div','qhead');
+    head.appendChild(el('span','qnum',String(i+1)));
+    head.appendChild(el('span','qtag',q.pos + ' · 词汇表：' + q.word));
+    if(S.graded) head.appendChild(stateTag(r.status,r.msg));
+    card.appendChild(head);
+    card.appendChild(buildSentence(q,S.graded?r.status:null));
+    if(S.graded) card.appendChild(feedbackNode(q,r));
+    list.appendChild(card);
+  });
+  document.getElementById('submitBtn').style.display=S.graded?'none':'inline-block';
+}
+function submitExam(){
+  clearDraft();
+  var nodes=document.querySelectorAll('#quizList input.blank');
+  var byIdx={};
+  for(var i=0;i<nodes.length;i++) byIdx[nodes[i].getAttribute('data-idx')]=nodes[i].value;
+  var ok=0, gain=0;
+  S.items.forEach(function(q,i){
+    var r=judge(byIdx[String(i)],q);
+    S.results[i]=r;
+    S.prevResults[q._orig]=r;
+    if(r.status==='correct'){
+      ok++;
+      r.coin=Coin.reward('vocab', qid(q));
+      gain+=r.coin;
+    }
+  });
+  S.gain=gain;
+  S.graded=true;
+  showScore(ok,S.items.length);
+  renderExam();
+  document.getElementById('wrongBtn').style.display='inline-block';
+  document.getElementById('againBtn').style.display='inline-block';
+  document.getElementById('submitBtn').disabled=true;
+  renderUnits(); updateProgress(); renderCoins();
+}
+function showScore(ok,total){
+  var box=document.getElementById('scoreBox');
+  box.textContent=''; box.className='score show';
+  var pct=total?Math.round(ok*100/total):0;
+  box.appendChild(el('h3',null,'批改完成：' + ok + ' / ' + total + ' 题正确'));
+  var row=el('p');
+  row.appendChild(el('span','big',pct + '%'));
+  row.appendChild(document.createTextNode('  正确率 · ' + (pct>=90?'掌握得很好！':pct>=60?'继续巩固错词':'建议再看一遍词汇表')));
+  if(S.gain) box.appendChild(el('p','gainLine','本次批改获得 +'+S.gain+' 金币 ◎（同一题只奖励一次）'));
+  box.appendChild(row);
+}
+function updateProgress(){
+
+  var total=DATA[S.unit].length;
+  var done=0,ok=0;
+  for(var i=0;i<S.results.length;i++){
+    if(S.results[i]) done++;
+    if(S.results[i] && S.results[i].status==='correct') ok++;
+  }
+  if(S.mode==='exam' && !S.graded) return draftProgress();
+  document.getElementById('progressLabel').textContent=(S.wrongOnly?'错题重练 · ':'') + '进度 ' + done + ' / ' + S.items.length;
+  document.getElementById('rateLabel').textContent=done?('正确 ' + ok + ' 题'):'正确率 —';
+  document.getElementById('pfill').style.width=(S.items.length?done*100/S.items.length:0)+'%';
+  document.getElementById('heroTag').textContent='共 73 个词汇 · 3 篇课文 · 当前 ' + total + ' 题';
+  renderCoins();
+}
+function renderSingle(){
+  var holder=document.getElementById('singleCard'); holder.textContent='';
+  var list=S.items;
+  if(S.idx>=list.length){
+    var ok=0;
+    for(var i=0;i<S.results.length;i++){ if(S.results[i] && S.results[i].status==='correct') ok++; }
+    var fin=el('div','q');
+    fin.appendChild(el('h3',null,'本单元练习完成'));
+    var p=el('p');
+    p.appendChild(el('span','big',ok + ' / ' + list.length));
+    p.appendChild(document.createTextNode(' 题正确'));
+    fin.appendChild(p);
+    fin.appendChild(el('p',null,'可以重置本单元再练一次，或切换到其他单元。'));
+    holder.appendChild(fin);
+    document.getElementById('singleCounter').textContent='已全部完成';
+    document.getElementById('singleCheck').style.display='none';
+    document.getElementById('singleNext').style.display='none';
+    document.getElementById('singleSkip').style.display='none';
+    showScore(ok,list.length);
+    return;
+  }
+  var q=list[S.idx], r=S.results[S.idx];
+  var card=el('div','q'+(S.checked?(r.status==='correct'?' correct':' wrong'):''));
+  var head=el('div','qhead');
+  head.appendChild(el('span','qnum',String(S.idx+1)));
+  head.appendChild(el('span','qtag','第 ' + (S.idx+1) + ' / ' + list.length + ' 题 · ' + q.pos));
+  if(S.checked) head.appendChild(stateTag(r.status,r.msg));
+  card.appendChild(head);
+  card.appendChild(buildSentence(q,S.checked?r.status:null));
+  if(S.checked) card.appendChild(feedbackNode(q,r));
+  holder.appendChild(card);
+  document.getElementById('singleCounter').textContent='第 ' + (S.idx+1) + ' / ' + list.length + ' 题';
+  document.getElementById('singleCheck').style.display=S.checked?'none':'inline-block';
+  document.getElementById('singleNext').style.display=S.checked?'inline-block':'none';
+  document.getElementById('singleSkip').style.display=S.checked?'none':'inline-block';
+  if(!S.checked){ var inp=document.querySelector('#singleCard input.blank'); if(inp) inp.focus(); }
+}
+function singleCheck(val){
+  var inp=val!==undefined?val:(document.querySelector('#singleCard input.blank')||{}).value;
+  var q=S.items[S.idx];
+  var r=judge(inp,q);
+  S.results[S.idx]=r;
+  S.prevResults[q._orig]=r;
+  if(r.status==='correct') r.coin=Coin.reward('vocab', qid(q));
+  S.checked=true;
+  renderSingle(); updateProgress(); renderUnits(); renderCoins();
+}
+document.getElementById('modeSeg').onclick=function(e){
+  if(e.target.tagName!=='BUTTON') return;
+  var m=e.target.getAttribute('data-mode');
+  if(m===S.mode) return;
+  S.mode=m;
+  var bs=this.getElementsByTagName('button');
+  for(var i=0;i<bs.length;i++) bs[i].className=(bs[i]===e.target?'on':'');
+  S.wrongOnly=false; S.prevResults=[];
+  loadItems(DATA[S.unit]);
+  document.getElementById('scoreBox').className='score';
+  document.getElementById('wrongBtn').style.display='none';
+  document.getElementById('againBtn').style.display='none';
+  document.getElementById('submitBtn').disabled=false;
+  renderUnits(); render();
+};
+document.getElementById('hintChk').onchange=function(){
+  S.hint=this.checked;
+  document.querySelectorAll('#'+(S.mode==='exam'?'quizList':'singleCard')+' input.blank').forEach(function(input){input.placeholder=placeHolder(S.items[Number(input.dataset.idx)]);});
+
+};
+document.getElementById('resetBtn').onclick=function(){ if(!confirm('确定重置本单元的练习进度和草稿吗？')) return; clearDraft(); S.wrongOnly=false; clearDraft(); resetUnit(); };
+document.getElementById('submitBtn').onclick=function(){ submitExam(); };
+document.getElementById('wrongBtn').onclick=function(){
+  var src=DATA[S.unit];
+  var wrong=src.filter(function(q,i){ return !S.prevResults[i] || S.prevResults[i].status!=='correct'; });
+  S.wrongOnly=true;
+  loadItems(wrong);
+  document.getElementById('scoreBox').className='score';
+  document.getElementById('submitBtn').disabled=false;
+  document.getElementById('wrongBtn').style.display='none';
+  document.getElementById('againBtn').style.display='none';
+  render();
+};
+document.getElementById('againBtn').onclick=function(){ resetUnit(); };
+document.getElementById('singleCheck').onclick=function(){ singleCheck(); };
+document.getElementById('singleNext').onclick=function(){ S.idx++; S.checked=false; renderSingle(); updateProgress(); };
+document.getElementById('singleSkip').onclick=function(){ singleCheck(''); };
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Enter' || e.isComposing || e.repeat || e.target.closest('button,a')) return;
+  if(S.mode!=='single') return;
+  if(!S.checked){
+    var inp=document.querySelector('#singleCard input.blank');
+    if(inp && document.activeElement===inp){ e.preventDefault(); singleCheck(inp.value); }
+  } else {
+    document.getElementById('singleNext').click();
+  }
+});
+// 初始化：给每题标记原题索引
+UNITS.forEach(function(u){
+  DATA[u.id].forEach(function(q,i){ q._orig=i; });
+});
+loadItems(DATA[S.unit]);
+renderUnits(); render(); renderCoins();
+
+</script>
+</body>
+</html>
