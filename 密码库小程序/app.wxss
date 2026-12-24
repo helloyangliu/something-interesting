@@ -1,0 +1,117 @@
+/* app.wxss */
+
+/* ================== 1. 双主题颜色变量 ================== */
+/* 浅色模式（米黄） */
+.light-mode {
+  --bg-main: #FDF5E6;
+  --text-main: #333333;
+  --text-sub: #666666;
+  --card-bg: #FFFFFF;
+  --search-bg: #EFEFEF;
+  --border-color: rgba(0, 0, 0, 0.05);
+  --item-hover: rgba(0, 0, 0, 0.03);
+  --toolbar-bg: linear-gradient(180deg, rgba(253, 245, 230, 0) 0%, #FDF5E6 35%);
+}
+
+/* 深色模式（黑色） */
+.dark-mode {
+  --bg-main: #121212;
+  --text-main: #FFFFFF;
+  --text-sub: #8a8a9a;
+  --card-bg: #1E1E1E;
+  --search-bg: rgba(255, 255, 255, 0.1);
+  --border-color: rgba(255, 255, 255, 0.05);
+  --item-hover: rgba(255, 255, 255, 0.1);
+  --toolbar-bg: linear-gradient(180deg, rgba(18, 18, 18, 0) 0%, #121212 35%);
+}
+
+/* ================== 2. 全局基础容器 ================== */
+.page-container {
+  min-height: 100vh;
+  box-sizing: border-box;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  transition: background-color 0.3s;
+}
+
+/* ================== 3. 基础配置 ================== */
+page {
+  --primary-color: #e94560;
+  --secondary-color: #0f3460;
+  --text-secondary: #a0a0a0;
+  --border-radius: 12px;
+  --shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 28rpx;
+  line-height: 1.6;
+}
+
+/* 通用按钮 */
+.btn {
+  background: linear-gradient(135deg, var(--primary-color), #ff6b6b);
+  color: white;
+  border: none;
+  border-radius: var(--border-radius);
+  padding: 24rpx 48rpx;
+  font-size: 32rpx;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+  transition: all 0.3s ease;
+}
+.btn:active { transform: scale(0.95); opacity: 0.9; }
+.btn-secondary { background: var(--secondary-color); }
+.btn-outline { background: transparent; border: 2rpx solid var(--primary-color); color: var(--primary-color); }
+
+/* 输入框 */
+.input-field {
+  background: var(--search-bg);
+  border: 2rpx solid var(--border-color);
+  border-radius: var(--border-radius);
+  padding: 24rpx;
+  color: var(--text-main);
+  font-size: 32rpx;
+}
+.input-field:focus { border-color: var(--primary-color); outline: none; }
+.input-field::placeholder { color: var(--text-sub); }
+
+/* 卡片 */
+.card {
+  background: var(--card-bg);
+  border-radius: var(--border-radius);
+  padding: 32rpx;
+  box-shadow: var(--shadow);
+  margin: 24rpx 0;
+}
+
+/* 工具类 */
+.flex { display: flex; }
+.flex-center { display: flex; align-items: center; justify-content: center; }
+.flex-between { display: flex; align-items: center; justify-content: space-between; }
+.mt-20 { margin-top: 20rpx; }
+.mt-40 { margin-top: 40rpx; }
+.mb-20 { margin-bottom: 20rpx; }
+.mb-40 { margin-bottom: 40rpx; }
+.p-30 { padding: 30rpx; }
+.text-center { text-align: center; }
+.text-primary { color: var(--primary-color); }
+.text-secondary { color: var(--text-sub); }
+.text-sm { font-size: 24rpx; }
+
+/* ===== 页面内“转发给朋友”按钮（通用） ===== */
+.share-row {
+  display: flex;
+  justify-content: center;
+  padding: 30rpx 0 20rpx;
+}
+.share-btn {
+  padding: 14rpx 40rpx;
+  border-radius: 40rpx;
+  background: rgba(128, 128, 128, 0.12);
+  border: none;
+  font-size: 26rpx;
+  line-height: 1.5;
+  color: #909090;
+}
+.share-btn::after { border: none; }
+.text-lg { font-size: 40rpx; }

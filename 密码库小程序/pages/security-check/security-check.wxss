@@ -1,0 +1,213 @@
+/* pages/security-check/security-check.wxss */
+
+/* 新增：右上角主题切换按钮 */
+.theme-toggle {
+  position: fixed;
+  top: 40rpx;
+  right: 40rpx;
+  font-size: 48rpx;
+  padding: 10rpx;
+  z-index: 99;
+  line-height: 1;
+}
+
+.container {
+  min-height: 100vh;
+  background: transparent; /* 外层提供背景 */
+  padding: 30rpx;
+  padding-bottom: 80rpx;
+  box-sizing: border-box;
+}
+
+/* 总览 */
+.overview-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 24rpx;
+  padding: 46rpx 30rpx;
+  margin-bottom: 40rpx;
+  text-align: center;
+}
+
+/* 安全绿底色保留 */
+.overview-card.safe {
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.18), rgba(74, 222, 128, 0.08));
+  border: 2rpx solid rgba(74, 222, 128, 0.3);
+}
+
+/* 危险红底色保留 */
+.overview-card.risky {
+  background: linear-gradient(135deg, rgba(233, 69, 96, 0.2), rgba(255, 107, 107, 0.08));
+  border: 2rpx solid rgba(233, 69, 96, 0.32);
+}
+
+.overview-icon {
+  font-size: 72rpx;
+  margin-bottom: 18rpx;
+}
+
+.overview-title {
+  font-size: 38rpx;
+  font-weight: 700;
+  color: var(--text-main); /* 变量化 */
+  margin-bottom: 14rpx;
+}
+
+.overview-desc {
+  font-size: 25rpx;
+  color: var(--text-sub); /* 变量化 */
+  line-height: 1.7;
+}
+
+/* 问题分组 */
+.issue-group {
+  margin-bottom: 46rpx;
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
+}
+
+.group-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: var(--text-main); /* 变量化 */
+}
+
+.group-count {
+  font-size: 24rpx;
+  color: #e94560; /* 警告红保留 */
+}
+
+.group-desc {
+  display: block;
+  font-size: 24rpx;
+  color: var(--text-sub); /* 变量化 */
+  line-height: 1.7;
+  margin-bottom: 22rpx;
+  padding-left: 4rpx;
+}
+
+/* 单条问题 */
+.issue-item {
+  display: flex;
+  align-items: center;
+  background: var(--card-bg); /* 变量化：卡片背景 */
+  border-radius: 18rpx;
+  padding: 26rpx 28rpx;
+  margin-bottom: 16rpx;
+  transition: all 0.3s;
+}
+
+.issue-item:active {
+  background: var(--item-hover); /* 变量化：点击态 */
+}
+
+.issue-main {
+  flex: 1;
+  overflow: hidden;
+}
+
+.issue-name {
+  display: block;
+  font-size: 30rpx;
+  color: var(--text-main); /* 变量化 */
+  margin-bottom: 6rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.issue-sub {
+  display: block;
+  font-size: 24rpx;
+  color: var(--text-sub); /* 变量化 */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.issue-badge {
+  font-size: 23rpx;
+  font-weight: 600;
+  margin-left: 20rpx;
+  flex-shrink: 0;
+}
+
+/* 警告橙保留 */
+.issue-badge.old {
+  color: #ffa500; 
+}
+
+/* 重复使用分组 */
+.reuse-card {
+  background: var(--card-bg); /* 变量化：卡片背景 */
+  border-radius: 18rpx;
+  padding: 26rpx 28rpx;
+  margin-bottom: 20rpx;
+}
+
+.reuse-title {
+  display: block;
+  font-size: 26rpx;
+  color: #e94560; /* 警告红保留 */
+  font-weight: 600;
+  margin-bottom: 18rpx;
+}
+
+.reuse-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16rpx 0;
+  border-top: 1rpx solid var(--border-color); /* 变量化：分割线 */
+}
+
+.reuse-item:active {
+  opacity: 0.7;
+}
+
+.reuse-name {
+  font-size: 28rpx;
+  color: var(--text-main); /* 变量化 */
+}
+
+.reuse-user {
+  font-size: 23rpx;
+  color: var(--text-sub); /* 变量化 */
+  max-width: 340rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 空状态 */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 120rpx 60rpx;
+  text-align: center;
+}
+
+.empty-icon {
+  font-size: 110rpx;
+  margin-bottom: 30rpx;
+  opacity: 0.5;
+}
+
+.empty-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: var(--text-main); /* 变量化 */
+  margin-bottom: 16rpx;
+}
+
+.empty-desc {
+  font-size: 27rpx;
+  color: var(--text-sub); /* 变量化 */
+}

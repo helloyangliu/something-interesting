@@ -1,0 +1,19 @@
+# WeChat DevTools and local workspaces
+project.private.config.json
+.workbuddy/
+.ccgui/
+.idea/
+.vscode/
+
+# Generated files
+dist/
+node_modules/
+*.log
+
+# Local secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12

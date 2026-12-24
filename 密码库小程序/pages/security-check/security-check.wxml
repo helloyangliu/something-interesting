@@ -1,0 +1,89 @@
+<!-- pages/security-check/security-check.wxml -->
+<view class="page-container {{isDark ? 'dark-mode' : 'light-mode'}}">
+
+<!-- 右上角主题切换按钮 -->
+<view class="theme-toggle" bindtap="toggleTheme">
+  {{ isDark ? '☀️' : '🌙' }}
+</view>
+
+<view class="container">
+  <!-- 总览 -->
+  <view class="overview-card {{safe ? 'safe' : 'risky'}}">
+    <text class="overview-icon">{{safe ? '🛡️' : '⚠️'}}</text>
+    <text class="overview-title">{{safe ? '暂时没发现问题' : '发现 ' + report.issueCount + ' 项待处理'}}</text>
+    <text class="overview-desc">
+      {{safe ? '共 ' + total + ' 条密码，强度和重复情况都还过得去。' : '共 ' + total + ' 条密码，建议逐项处理下面列出的问题。'}}
+    </text>
+  </view>
+
+  <!-- 无数据 -->
+  <view wx:if="{{total === 0}}" class="empty-state">
+    <text class="empty-icon">📭</text>
+    <text class="empty-title">还没有密码可以体检</text>
+    <text class="empty-desc">先去存几条再来</text>
+  </view>
+
+  <block wx:else>
+    <!-- 弱密码 -->
+    <view wx:if="{{report.weak.length > 0}}" class="issue-group">
+      <view class="group-head">
+        <text class="group-title">弱密码</text>
+        <text class="group-count">{{report.weak.length}} 条</text>
+      </view>
+      <text class="group-desc">这些密码强度不足或属于常见弱密码，建议用生成器换掉。</text>
+      <block wx:for="{{report.weak}}" wx:key="id">
+        <view class="issue-item" bindtap="goToDetail" data-id="{{item.id}}">
+          <view class="issue-main">
+            <text class="issue-name">{{item.name}}</text>
+            <text class="issue-sub">{{item.username || '未填写账号'}}</text>
+          </view>
+          <text class="issue-badge" style="color: {{item.color}}">{{item.reason}}</text>
+        </view>
+      </block>
+    </view>
+
+    <!-- 重复使用 -->
+    <view wx:if="{{report.reused.length > 0}}" class="issue-group">
+      <view class="group-head">
+        <text class="group-title">重复使用的密码</text>
+        <text class="group-count">{{report.reused.length}} 组</text>
+      </view>
+      <text class="group-desc">一个密码泄露，上面所有账号一起遭殃。建议每组只用一个。</text>
+      <block wx:for="{{report.reused}}" wx:for-item="group" wx:key="password">
+        <view class="reuse-card">
+          <text class="reuse-title">{{group.count}} 个账号共用同一个密码</text>
+          <block wx:for="{{group.items}}" wx:for-item="acc" wx:key="id">
+            <view class="reuse-item" bindtap="goToDetail" data-id="{{acc.id}}">
+              <text class="reuse-name">{{acc.name}}</text>
+              <text class="reuse-user">{{acc.username || '未填写账号'}}</text>
+            </view>
+          </block>
+        </view>
+      </block>
+    </view>
+
+    <!-- 长期未更新 -->
+    <view wx:if="{{report.old.length > 0}}" class="issue-group">
+      <view class="group-head">
+        <text class="group-title">长期未更新</text>
+        <text class="group-count">{{report.old.length}} 条</text>
+      </view>
+      <text class="group-desc">超过 {{report.oldDays}} 天没换过的密码，泄露风险会随时间上涨。</text>
+      <block wx:for="{{report.old}}" wx:key="id">
+        <view class="issue-item" bindtap="goToDetail" data-id="{{item.id}}">
+          <view class="issue-main">
+            <text class="issue-name">{{item.name}}</text>
+            <text class="issue-sub">{{item.username || '未填写账号'}}</text>
+          </view>
+          <text class="issue-badge old">{{item.days}} 天未更新</text>
+        </view>
+      </block>
+    </view>
+  </block>
+
+  <!-- 转发给朋友 -->
+  <view class="share-row">
+    <button class="share-btn" open-type="share">📤 转发给朋友</button>
+  </view>
+</view>
+</view>

@@ -1,0 +1,121 @@
+<!-- pages/cipher-decoder/cipher-decoder.wxml -->
+<view class="page-container {{isDark ? 'dark-mode' : 'light-mode'}}">
+  <view class="container">
+
+    <!-- 模式切换：破译 / 编码 -->
+    <view class="mode-switch">
+      <view class="mode-item {{mode === 'decode' ? 'active' : ''}}" bindtap="switchMode" data-mode="decode">🕵️ 破译</view>
+      <view class="mode-item {{mode === 'encode' ? 'active' : ''}}" bindtap="switchMode" data-mode="encode">🧪 编码</view>
+    </view>
+
+    <!-- 输入区 -->
+    <view class="card">
+      <text class="card-title">{{mode === 'decode' ? '把乱码粘进来' : '把明文放进来'}}</text>
+      <textarea
+        class="cipher-input"
+        placeholder="{{mode === 'decode' ? '例如：-- .- .. -. ..-. .-. .- -- . 或 SGVsbG8=' : '输入要编码的明文'}}"
+        value="{{inputText}}"
+        bindinput="onInput"
+        maxlength="-1"
+        auto-height
+      />
+      <view class="input-actions">
+        <text wx:if="{{inputText}}" class="clear-link" bindtap="clearAll">清空</text>
+      </view>
+    </view>
+
+    <!-- 类型选择 -->
+    <view class="card">
+      <text class="card-title">{{mode === 'decode' ? '它是什么码？' : '编成什么码？'}}</text>
+      <view class="type-grid">
+        <block wx:for="{{mode === 'decode' ? decodeTypes : encodeTypes}}" wx:key="id">
+          <view
+            class="type-chip {{typeId === item.id ? 'active' : ''}}"
+            bindtap="selectType"
+            data-id="{{item.id}}"
+          >{{item.name}}</view>
+        </block>
+      </view>
+      <view class="run-btn" bindtap="run">
+        {{mode === 'decode' ? '🔍 开始破译' : '⚗️ 开始编码'}}
+      </view>
+    </view>
+
+    <!-- 结果区 -->
+    <view wx:if="{{results.length > 0}}" class="card">
+      <text class="card-title">破译结果（{{results.length}} 种可能）</text>
+      <view
+        wx:for="{{results}}"
+        wx:key="index"
+        class="result-item {{selectedIndex === index ? 'selected' : ''}}"
+        bindtap="selectResult"
+        data-index="{{index}}"
+      >
+        <view class="result-head">
+          <text class="result-name">{{item.name}}</text>
+          <text wx:if="{{selectedIndex === index}}" class="result-check">✓ 已选用</text>
+        </view>
+        <text class="result-text">{{item.text}}</text>
+      </view>
+      <text wx:if="{{selectedIndex < 0 && results.length > 1}}" class="hint-text">👆 点一条继续整理</text>
+    </view>
+
+    <!-- 格式整理 -->
+    <view wx:if="{{selectedIndex >= 0}}" class="card">
+      <text class="card-title">整理成我想要的格式</text>
+
+      <view class="format-row">
+        <text class="format-label">大小写</text>
+        <view class="type-grid case-grid">
+          <view class="type-chip {{format.letterCase === 'keep' ? 'active' : ''}}" bindtap="setLetterCase" data-value="keep">原样</view>
+          <view class="type-chip {{format.letterCase === 'upper' ? 'active' : ''}}" bindtap="setLetterCase" data-value="upper">全大写</view>
+          <view class="type-chip {{format.letterCase === 'lower' ? 'active' : ''}}" bindtap="setLetterCase" data-value="lower">全小写</view>
+        </view>
+      </view>
+
+      <view class="format-row switch-row">
+        <text class="format-label">去掉空格</text>
+        <switch checked="{{format.stripSpaces}}" color="#e94560" bindchange="toggleFormat" data-field="stripSpaces" />
+      </view>
+      <view class="format-row switch-row">
+        <text class="format-label">只留字母数字</text>
+        <switch checked="{{format.alnumOnly}}" color="#e94560" bindchange="toggleFormat" data-field="alnumOnly" />
+      </view>
+      <view class="format-row switch-row">
+        <text class="format-label">空格换成 -</text>
+        <switch checked="{{format.spaceToSymbol}}" color="#e94560" bindchange="toggleFormat" data-field="spaceToSymbol" />
+      </view>
+      <view class="format-row switch-row">
+        <text class="format-label">最长位数</text>
+        <input
+          class="length-input"
+          type="number"
+          placeholder="不限"
+          value="{{maxLength}}"
+          bindinput="onMaxLengthInput"
+        />
+      </view>
+
+      <!-- 最终结果 -->
+      <view class="final-section">
+        <text class="final-label">最终密码</text>
+        <text class="final-text">{{formatted || '—'}}</text>
+        <view wx:if="{{strength}}" class="strength-bar">
+          <view class="strength-bg">
+            <view class="strength-fill" style="width: {{strength.percent}}%; background: {{strength.color}}"></view>
+          </view>
+          <text class="strength-text" style="color: {{strength.color}}">{{strength.text}}</text>
+        </view>
+      </view>
+
+      <view class="action-row">
+        <view class="action-btn" bindtap="copyResult">📋 复制</view>
+        <view class="action-btn primary" bindtap="saveToVault">🔐 存入密码库</view>
+      </view>
+    </view>
+
+    <view class="footer">
+      <text class="footer-text">破译只在这一台机器上进行，不联网</text>
+    </view>
+  </view>
+</view>

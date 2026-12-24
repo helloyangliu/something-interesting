@@ -1,0 +1,69 @@
+<!-- pages/disclaimer/disclaimer.wxml -->
+<view class="page-container {{isDark ? 'dark-mode' : 'light-mode'}}">
+
+<!-- 右上角主题切换按钮 -->
+<view class="theme-toggle" bindtap="toggleTheme">
+  {{ isDark ? '☀️' : '🌙' }}
+</view>
+
+<view class="container">
+  <!-- Logo -->
+  <view class="logo-section">
+    <view class="logo-icon">🔐</view>
+    <text class="app-name">密码库</text>
+  </view>
+
+  <!-- 免责声明内容 -->
+  <view class="disclaimer-card">
+    <view class="card-header">
+      <text class="card-title">⚠️ 重要声明</text>
+    </view>
+
+    <view class="card-content">
+      <text class="disclaimer-text">
+本密码库仅协助用户进行密码存储与管理，或许会存在账号密码丢失风险，建议另外备份，该程序不负责任何损失。
+
+请您在使用前注意以下事项：
+
+📌 <text class="highlight">数据备份</text>
+建议您定期导出密码数据作为备份，以防意外丢失。
+
+📌 <text class="highlight">主密码安全</text>
+请妥善保管您的主密码，丢失后将无法恢复您的数据。
+
+📌 <text class="highlight">设备安全</text>
+请确保您的设备安全，避免他人访问您的密码库。
+
+📌 <text class="highlight">免责声明</text>
+本程序不对因数据丢失、泄露或任何使用过程中产生的损失承担责任。
+
+如您不同意以上条款，请勿使用本程序。
+      </text>
+    </view>
+  </view>
+
+  <!-- 同意选项 -->
+  <view class="agree-section">
+    <view class="agree-item" bindtap="toggleAgree">
+      <view class="checkbox {{agreed ? 'checked' : ''}}">
+        <text wx:if="{{agreed}}">✓</text>
+      </view>
+      <text class="agree-text">我已阅读并同意以上条款</text>
+    </view>
+  </view>
+
+  <!-- 按钮 -->
+  <button
+    class="enter-btn {{agreed ? 'active' : ''}}"
+    bindtap="goToIndex"
+    disabled="{{!agreed}}"
+  >
+    进入密码库
+  </button>
+
+  <!-- 转发给朋友 -->
+  <view class="share-row">
+    <button class="share-btn" open-type="share">📤 转发给朋友</button>
+  </view>
+</view>
+</view>

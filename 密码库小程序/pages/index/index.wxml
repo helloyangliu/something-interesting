@@ -1,0 +1,133 @@
+<!-- pages/index/index.wxml -->
+<view class="page-container {{isDark ? 'dark-mode' : 'light-mode'}}">
+  
+  <!-- 右上角主题切换按钮 -->
+  <view class="theme-toggle" bindtap="toggleTheme">
+    {{ isDark ? '☀️' : '🌙' }}
+  </view>
+
+  <view class="container">
+    <!-- Logo 区域 -->
+    <view class="logo-section">
+      <view class="logo-icon">🔐</view>
+      <text class="app-title">密码库</text>
+      <text class="app-subtitle" wx:if="{{mode === 'create'}}">先设主密码，它丢了我们也找不回来</text>
+      <text class="app-subtitle" wx:elif="{{mode === 'change'}}">换个主密码，数据会重新加密</text>
+      <text class="app-subtitle" wx:else>输入主密码解锁</text>
+    </view>
+
+    <!-- 旧版本数据提示 -->
+    <view wx:if="{{legacy}}" class="legacy-card">
+      <text class="legacy-title">⚠️ 检测到旧版本数据</text>
+      <text class="legacy-desc">旧版本的加密格式与当前版本不兼容，需要重置后才能继续使用。（旧数据中的中文可能已损坏）</text>
+      <view class="legacy-btn" bindtap="resetLegacy">重置旧数据</view>
+    </view>
+
+    <!-- 输入区域 -->
+    <view class="input-section">
+      <!-- 修改主密码：当前主密码 -->
+      <block wx:if="{{mode === 'change'}}">
+        <text class="field-label">当前主密码</text>
+        <view class="input-group">
+          <input
+            class="password-input"
+            type="password"
+            placeholder="请输入当前主密码"
+            value="{{oldPassword}}"
+            data-field="oldPassword"
+            bindinput="onInput"
+            password="{{true}}"
+          />
+        </view>
+      </block>
+
+      <!-- 创建 / 解锁：主密码 -->
+      <block wx:if="{{mode !== 'change'}}">
+        <view class="input-group">
+          <input
+            class="password-input {{showPassword ? '' : 'masked'}}"
+            type="{{showPassword ? 'text' : 'password'}}"
+            placeholder="{{mode === 'create' ? '设置主密码（至少 6 位）' : '请输入主密码'}}"
+            value="{{password}}"
+            data-field="password"
+            bindinput="onInput"
+            confirm-type="done"
+            bindconfirm="submit"
+          />
+          <text class="toggle-btn" bindtap="toggleShowPassword">{{showPassword ? '🙈' : '👁️'}}</text>
+        </view>
+
+        <!-- 创建时的密码强度 -->
+        <view wx:if="{{mode === 'create' && strength}}" class="strength-bar">
+          <view class="strength-bg">
+            <view class="strength-fill" style="width: {{strength.percent}}%; background: {{strength.color}}"></view>
+          </view>
+          <text class="strength-text" style="color: {{strength.color}}">{{strength.text}}</text>
+        </view>
+
+        <!-- 创建时的确认密码 -->
+        <view wx:if="{{mode === 'create'}}" class="input-group mt-20">
+          <input
+            class="password-input"
+            type="password"
+            placeholder="再次输入主密码"
+            value="{{confirmPassword}}"
+            data-field="confirmPassword"
+            bindinput="onInput"
+            password="{{true}}"
+          />
+        </view>
+      </block>
+
+      <!-- 修改主密码：新密码 -->
+      <block wx:if="{{mode === 'change'}}">
+        <text class="field-label mt-30">新主密码</text>
+        <view class="input-group">
+          <input
+            class="password-input"
+            type="password"
+            placeholder="至少 6 位"
+            value="{{newPassword}}"
+            data-field="newPassword"
+            bindinput="onInput"
+            password="{{true}}"
+          />
+        </view>
+        <view class="input-group mt-20">
+          <input
+            class="password-input"
+            type="password"
+            placeholder="再次输入新主密码"
+            value="{{confirmPassword}}"
+            data-field="confirmPassword"
+            bindinput="onInput"
+            password="{{true}}"
+          />
+        </view>
+      </block>
+
+      <!-- 错误提示 -->
+      <text wx:if="{{errorMsg}}" class="error-msg">{{errorMsg}}</text>
+    </view>
+
+    <!-- 按钮 -->
+    <button class="unlock-btn {{cooldownLeft > 0 ? 'disabled' : ''}}" bindtap="submit">
+      <block wx:if="{{cooldownLeft > 0}}">请等待 {{cooldownLeft}} 秒</block>
+      <block wx:elif="{{mode === 'create'}}">✨ 创建密码库</block>
+      <block wx:elif="{{mode === 'change'}}">✅ 确认修改</block>
+      <block wx:else>🔓 解锁</block>
+    </button>
+
+    <!-- 提示 -->
+    <view class="tips">
+      <text wx:if="{{mode === 'create'}}" class="tip-text">💡 主密码用于加密全部数据，我们不会保存它\n忘记了就无法恢复，请自行记牢</text>
+      <text wx:elif="{{mode === 'change'}}" class="tip-text">💡 修改后全部数据会用新密码重新加密\n旧主密码立即失效</text>
+      <text wx:else class="tip-text">💡 数据仅保存在本机，不会上传到任何服务器</text>
+    </view>
+  </view>
+
+  <!-- 转发给朋友 -->
+  <view class="share-row">
+    <button class="share-btn" open-type="share">📤 转发给朋友</button>
+  </view>
+</view>
