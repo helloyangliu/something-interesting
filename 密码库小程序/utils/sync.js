@@ -1,143 +1,130 @@
-// utils/sync.js - 云端同步（整库密文）
-//
-// 服务器只保存 app.js 写进本地存储的那几个密文串：
-//   encrypted_passwords（整库密文）、vault_check（主密码校验块）、vault_salt
-// 主密码和明文密码永远不上传。
-//
-// 冲突规则：整库密文在服务端没法合并，所以两台设备同时改过时，
-// 由用户选「保留本机」或「采用云端」，程序绝不悄悄覆盖。
-
+// Encrypted vault synchronization. Never overwrite a conflicting vault implicitly.
 var Api = require('./api.js');
-
+var Crypto = require('./crypto.js');
 var KEYS = {
-  VAULT: 'encrypted_passwords',
-  CHECK: 'vault_check',
-  SALT: 'vault_salt',
-  REV: 'vault_cloud_revision',
-  DIRTY: 'vault_cloud_dirty'
+  VAULT: 'encrypted_passwords', CHECK: 'vault_check', SALT: 'vault_salt',
+  REV: 'vault_cloud_revision', DIRTY: 'vault_cloud_dirty'
 };
+var queue = Promise.resolve();
 
-function readKey(k) {
-  try { return wx.getStorageSync(k) || ''; } catch (e) { return ''; }
-}
-
+function readKey(k) { return wx.getStorageSync(k); }
 function snapshot() {
-  return { blob: readKey(KEYS.VAULT), check: readKey(KEYS.CHECK), salt: readKey(KEYS.SALT) };
+  return { blob: readKey(KEYS.VAULT) || '', check: readKey(KEYS.CHECK) || '', salt: readKey(KEYS.SALT) || '' };
 }
-
-function getRev() {
-  var n = Number(readKey(KEYS.REV));
-  return isNaN(n) ? 0 : n;
+function same(a, b) { return a.blob === b.blob && a.check === b.check && a.salt === b.salt; }
+function getRev() { return Number(readKey(KEYS.REV) || 0); }
+function isDirty() { return !!readKey(KEYS.DIRTY); }
+function markDirty() { wx.setStorageSync(KEYS.DIRTY, true); }
+function transaction(patch) {
+  var keys = Object.keys(patch), previous = {};
+  keys.forEach(function (k) { previous[k] = readKey(k); });
+  try { keys.forEach(function (k) { wx.setStorageSync(k, patch[k]); }); }
+  catch (err) {
+    keys.forEach(function (k) { try { wx.setStorageSync(k, previous[k]); } catch (e) {} });
+    throw err;
+  }
 }
-
-function markDirty() {
-  try { wx.setStorageSync(KEYS.DIRTY, true); } catch (e) {}
+function storeLocal(snap) {
+  var patch = {};
+  patch[KEYS.VAULT] = snap.blob; patch[KEYS.CHECK] = snap.check;
+  patch[KEYS.SALT] = snap.salt; patch[KEYS.DIRTY] = true;
+  if (Object.prototype.hasOwnProperty.call(snap, 'history')) patch.passwordHistory = snap.history;
+  transaction(patch);
 }
-
-function clearDirty() {
-  try { wx.setStorageSync(KEYS.DIRTY, false); } catch (e) {}
+function serialize(fn) {
+  var next = queue.then(fn);
+  queue = next.catch(function () {});
+  return next;
 }
-
-function isDirty() {
-  return !!readKey(KEYS.DIRTY);
+function validRevision(n) { return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0; }
+function validateRemote(r) {
+  if (!r || typeof r.exists !== 'boolean') throw new Error('Invalid vault response');
+  if (r.exists && (!validRevision(r.revision) || !Crypto.isEncryptedBlob(r.blob) || !Crypto.isEncryptedBlob(r.check) || typeof r.salt !== 'string' || !r.salt || Crypto.getSalt(r.blob) !== r.salt || Crypto.getSalt(r.check) !== r.salt)) {
+    throw new Error('Invalid encrypted vault response');
+  }
+  return r;
 }
-
-// 上传本机密文。baseRevision 不传就用本机记的版本号
-function push(app, baseRevision) {
-  var snap = snapshot();
+function upload(snap, revision) {
   if (!snap.blob || !snap.check) return Promise.resolve({ status: 'nothing' });
-  var rev = typeof baseRevision === 'number' ? baseRevision : getRev();
-  return Api.putVault({
-    blob: snap.blob,
-    check: snap.check,
-    salt: snap.salt,
-    revision: rev
-  }).then(function (res) {
-    try { wx.setStorageSync(KEYS.REV, res.revision); } catch (e) {}
-    clearDirty();
+  return Api.putVault({ blob: snap.blob, check: snap.check, salt: snap.salt, revision: revision }).then(function (res) {
+    if (!res || !validRevision(res.revision) || res.revision <= revision) throw new Error('Invalid upload revision');
+    var patch = {};
+    patch[KEYS.REV] = res.revision;
+    // An edit made while the request was in flight still needs uploading.
+    patch[KEYS.DIRTY] = !same(snapshot(), snap);
+    transaction(patch);
     return { status: 'pushed', revision: res.revision };
   });
 }
-
-// 采用云端数据，覆盖本机
-function adopt(app, remote) {
-  try {
-    wx.setStorageSync(KEYS.VAULT, remote.blob);
-    wx.setStorageSync(KEYS.CHECK, remote.check);
-    wx.setStorageSync(KEYS.SALT, remote.salt);
-    wx.setStorageSync(KEYS.REV, remote.revision);
-  } catch (e) {}
-  clearDirty();
-  if (app && app.globalData && app.globalData.masterPassword && app.loadPasswords) {
-    app.loadPasswords();
+function adopt(app, remote, expected) {
+  if (!same(snapshot(), expected)) return { status: 'conflict_pending' };
+  var password = app && app.globalData.masterPassword;
+  if (app && !password) return { status: 'conflict_pending' };
+  if (password) {
+    var decoded;
+    try { decoded = JSON.parse(Crypto.decrypt(remote.blob, password)); } catch (e) {}
+    if (Crypto.decrypt(remote.check, password) !== 'PASSWORD_VAULT_V1' || !Array.isArray(decoded)) {
+      throw new Error('Cloud vault uses another master password or is damaged; local vault retained');
+    }
   }
+  var patch = {};
+  patch[KEYS.VAULT] = remote.blob; patch[KEYS.CHECK] = remote.check;
+  patch[KEYS.SALT] = remote.salt; patch[KEYS.REV] = remote.revision; patch[KEYS.DIRTY] = false;
+  transaction(patch);
+  if (app && password) app.loadPasswords();
   return { status: 'pulled', revision: remote.revision };
 }
-
-// 两边都改过：让用户选
-function resolveConflict(app, remote) {
-  return new Promise(function (resolve) {
-    wx.showModal({
-      title: '云端有更新的数据',
-      content: '本机和云端都改过密码库，服务器没法替你合并。\n\n选「保留本机」会用本机数据覆盖云端；选「采用云端」会丢掉本机还没上传的改动。',
-      confirmText: '保留本机',
-      cancelText: '采用云端',
-      success: function (res) {
-        if (res.confirm) {
-          push(app, remote.revision).then(resolve, function (err) {
-            resolve({ status: 'error', message: err.message });
-          });
-        } else {
-          resolve(adopt(app, remote));
-        }
-      },
-      fail: function () {
-        resolve({ status: 'conflict_pending' });
-      }
+function conflict(app, remote, local, interactive) {
+  if (!interactive || !app || !app.globalData.isUnlocked) return Promise.resolve({ status: 'conflict_pending' });
+  return new Promise(function (resolve, reject) {
+    wx.showActionSheet({
+      itemList: ['保留本机并覆盖云端', '采用云端并覆盖本机'],
+      success: function (choice) {
+        if (!app.globalData.isUnlocked || !same(snapshot(), local)) return resolve({ status: 'conflict_pending' });
+        wx.showModal({
+          title: '确认同步冲突处理',
+          content: choice.tapIndex === 0 ? '云端现有数据将被覆盖，确定继续？' : '本机未同步数据将被覆盖，确定继续？',
+          success: function (r) {
+            if (!r.confirm || !app.globalData.isUnlocked || !same(snapshot(), local)) return resolve({ status: 'conflict_pending' });
+            Promise.resolve().then(function () {
+              return choice.tapIndex === 0 ? upload(local, remote.revision) : adopt(app, remote, local);
+            }).then(resolve, reject);
+          }, fail: function () { resolve({ status: 'conflict_pending' }); }
+        });
+      }, fail: function () { resolve({ status: 'conflict_pending' }); }
     });
   });
 }
-
-// 解锁后调用：先看云端，再决定拉还是推
-function pull(app) {
-  return Api.getVault().then(function (remote) {
-    var local = snapshot();
-    var localExists = !!local.check;
-    var localRev = getRev();
-    var dirty = isDirty();
-
-    // 云端还没有数据：把本机推上去（首次同步）
+function reconcile(app, interactive) {
+  return Api.getVault().then(validateRemote).then(function (remote) {
+    var local = snapshot(), rev = getRev(), dirty = isDirty();
+    if (!validRevision(rev)) throw new Error('Invalid local revision');
     if (!remote.exists) {
-      if (!localExists) return { status: 'empty' };
-      return push(app, 0);
+      if (!local.check) return { status: 'empty' };
+      if (rev !== 0) throw new Error('Cloud vault missing; local data retained');
+      return upload(local, 0);
     }
-
-    if (remote.revision > localRev) {
-      var neverSynced = localExists && localRev === 0;
-      if (dirty || neverSynced) return resolveConflict(app, remote);
-      return adopt(app, remote);
+    if (!local.check) return adopt(app, remote, local);
+    if (rev === 0 || remote.revision !== rev) {
+      if (dirty || rev === 0 || remote.revision < rev) return conflict(app, remote, local, interactive);
+      if (!interactive) return { status: 'conflict_pending' };
+      return adopt(app, remote, local);
     }
-
-    if (dirty) return push(app, remote.revision);
-
-    return { status: 'up_to_date', revision: remote.revision };
+    if (dirty) return upload(local, rev);
+    return { status: 'up_to_date', revision: rev };
   });
 }
-
-// 新设备恢复：本机没有密码库时，先把云端那份下载下来
+function push(app) { return serialize(function () { return isDirty() ? reconcile(app, false) : { status: 'up_to_date' }; }); }
+function pull(app) { return serialize(function () { return reconcile(app, true); }); }
 function restore() {
-  return Api.getVault().then(function (remote) {
-    if (!remote.exists) return false;
-    adopt(null, remote);
-    return true;
+  return serialize(function () {
+    var local = snapshot();
+    if (local.check || local.blob) throw new Error('Local vault already exists');
+    return Api.getVault().then(validateRemote).then(function (remote) {
+      if (!remote.exists) return false;
+      if (adopt(null, remote, local).status !== 'pulled') throw new Error('Local vault changed');
+      return true;
+    });
   });
 }
-
-module.exports = {
-  KEYS: KEYS,
-  markDirty: markDirty,
-  isDirty: isDirty,
-  push: push,
-  pull: pull,
-  restore: restore
-};
+module.exports = { KEYS: KEYS, markDirty: markDirty, isDirty: isDirty, storeLocal: storeLocal, push: push, pull: pull, restore: restore };

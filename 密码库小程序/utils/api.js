@@ -1,19 +1,21 @@
 // utils/api.js - 云端接口封装（wx.request）
 //
-// BASE_URL：开发阶段可以填 http://IP:端口，但必须在微信开发者工具里
-//           「详情 - 本地设置」勾选「不校验合法域名」。
-//           正式发布必须换成已备案的 https 域名，并在公众平台配置 request 合法域名。
+// BASE_URL：必须使用证书有效的 HTTPS 服务，并在微信公众平台配置合法域名。
+// 当前 IP 是待配置 TLS 的原服务器地址，不代表已经具备 HTTPS 能力。
 
-var BASE_URL = 'http://47.110.47.64:3000';
+// Set to the registered HTTPS API domain after TLS is configured on the server.
+var BASE_URL = 'https://47.110.47.64:3000';
 var TOKEN_KEY = 'vault_api_token';
 var TIMEOUT = 10000;
+var loginPending = null;
 
 function request(method, path, data) {
   return new Promise(function (resolve, reject) {
+    if (!/^https:\/\//i.test(BASE_URL)) return reject(new Error('HTTPS API required'));
     var header = { 'content-type': 'application/json' };
     var token = '';
     try { token = wx.getStorageSync(TOKEN_KEY) || ''; } catch (e) { token = ''; }
-    if (token) header.Authorization = 'Bearer ' + token;
+    if (token && path !== '/auth/login') header.Authorization = 'Bearer ' + token;
 
     wx.request({
       url: BASE_URL + path,
@@ -27,7 +29,7 @@ function request(method, path, data) {
           return;
         }
         if (res.statusCode === 401) {
-          try { wx.removeStorageSync(TOKEN_KEY); } catch (e) {}
+          try { if (wx.getStorageSync(TOKEN_KEY) === token) wx.removeStorageSync(TOKEN_KEY); } catch (e) {}
         }
         var err = new Error((res.data && res.data.error) || ('HTTP ' + res.statusCode));
         err.statusCode = res.statusCode;
@@ -43,7 +45,8 @@ function request(method, path, data) {
 
 // 用 wx.login 的 code 换服务端 token
 function login() {
-  return new Promise(function (resolve, reject) {
+  if (loginPending) return loginPending;
+  loginPending = new Promise(function (resolve, reject) {
     wx.login({
       success: function (r) {
         if (!r || !r.code) {
@@ -51,7 +54,8 @@ function login() {
           return;
         }
         request('POST', '/auth/login', { code: r.code }).then(function (d) {
-          try { wx.setStorageSync(TOKEN_KEY, d.token); } catch (e) {}
+          if (!d || typeof d.token !== 'string' || !d.token) throw new Error('Invalid login response');
+          wx.setStorageSync(TOKEN_KEY, d.token);
           resolve(d.token);
         }).catch(reject);
       },
@@ -60,6 +64,8 @@ function login() {
       }
     });
   });
+  loginPending = loginPending.then(function (value) { loginPending = null; return value; }, function (err) { loginPending = null; throw err; });
+  return loginPending;
 }
 
 // 带登录态的请求；token 过期（401）时自动重新登录一次

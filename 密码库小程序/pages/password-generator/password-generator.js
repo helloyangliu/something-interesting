@@ -27,9 +27,11 @@ Component({
     attached: function () {
       var history = [];
       try {
-        history = wx.getStorageSync(HISTORY_KEY) || [];
+        history = getApp().loadGeneratorHistory();
       } catch (e) {
         history = [];
+        this.historyUnavailable = true;
+        wx.showToast({ title: '历史未能解密或迁移', icon: 'none' });
       }
       this.setData({ history: history });
       this.generate();
@@ -41,13 +43,18 @@ Component({
 
     generate: function () {
       var d = this.data;
-      var password = passwordUtil.generatePassword(d.length, {
+      var password;
+      try { password = passwordUtil.generatePassword(d.length, {
         uppercase: d.uppercase,
         lowercase: d.lowercase,
         numbers: d.numbers,
         symbols: d.symbols,
         excludeAmbiguous: d.excludeAmbiguous
-      });
+      }); } catch (e) {
+        this.setData({ generatedPassword: '', strength: null });
+        wx.showToast({ title: '安全随机源未就绪，请重试', icon: 'none' });
+        return '';
+      }
 
       this.setData({
         generatedPassword: password,
@@ -127,14 +134,15 @@ Component({
     },
 
     saveHistory: function (pwd) {
+      if (this.historyUnavailable) return;
       var history = this.data.history.filter(function (h) { return h.password !== pwd; });
       history.unshift({ password: pwd, time: this.nowText() });
       history = history.slice(0, HISTORY_MAX);
-      this.setData({ history: history });
       try {
-        wx.setStorageSync(HISTORY_KEY, history);
+        getApp().saveGeneratorHistory(history);
+        this.setData({ history: history });
       } catch (e) {
-        console.error('保存生成历史失败:', e);
+        wx.showToast({ title: '生成历史未保存', icon: 'none' });
       }
     },
 
@@ -163,12 +171,15 @@ Component({
       var self = this;
       wx.showModal({
         title: '清空历史记录',
-        content: '生成历史里保存的都是明文密码，清掉更安全。',
+        content: '将删除本机保存的密码生成历史，确定继续吗？',
         confirmText: '清空',
         success: function (res) {
           if (!res.confirm) return;
-          self.setData({ history: [] });
-          wx.removeStorageSync(HISTORY_KEY);
+          try {
+            wx.removeStorageSync(HISTORY_KEY);
+            self.historyUnavailable = false;
+            self.setData({ history: [] });
+          } catch (e) { wx.showToast({ title: '清空历史失败', icon: 'none' }); }
         }
       });
     }

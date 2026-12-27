@@ -173,16 +173,16 @@ App({
   },
 
   createVault: function (password) {
-    var check = Crypto.encrypt(CHECK_PLAINTEXT, password);
-    var salt = Crypto.getSalt(check);
     try {
-      wx.setStorageSync(KEYS.CHECK, check);
-      wx.setStorageSync(KEYS.SALT, salt);
+      if (this.isInitialized() || wx.getStorageSync(KEYS.VAULT)) return false;
+      var check = Crypto.encrypt(CHECK_PLAINTEXT, password);
+      var salt = Crypto.getSalt(check);
+      Sync.storeLocal({ check: check, salt: salt, blob: Crypto.encrypt('[]', password, salt) });
     } catch (e) { return false; }
     this.globalData.masterPassword = password;
     this.globalData.isUnlocked = true;
     this.globalData.passwords = [];
-    this.savePasswords();
+    this.syncAfterSave();
     return true;
   },
 
@@ -191,8 +191,10 @@ App({
     this.globalData.masterPassword = password;
     this.globalData.isUnlocked = true;
     this.globalData.hideAt = 0;
-    this.loadPasswords();
-    Sync.pull(this).catch(function (e) { console.warn('云端同步失败: ' + e.message); });
+    if (this.loadPasswords() === null) { this.lock(); return false; }
+    try {
+      if (Array.isArray(wx.getStorageSync(KEYS.HISTORY))) this.loadGeneratorHistory();
+    } catch (e) { wx.showToast({ title: '旧生成历史尚未加密，请重试', icon: 'none' }); }
     return true;
   },
 
@@ -209,15 +211,23 @@ App({
       return { ok: false, message: '当前主密码不正确' };
     }
     var passwords = this.globalData.passwords || [];
-    var check = Crypto.encrypt(CHECK_PLAINTEXT, newPassword);
-    var salt = Crypto.getSalt(check);
     try {
-      wx.setStorageSync(KEYS.CHECK, check);
-      wx.setStorageSync(KEYS.SALT, salt);
+      if (!this.globalData.isUnlocked) throw new Error('Locked');
+      var check = Crypto.encrypt(CHECK_PLAINTEXT, newPassword);
+      var salt = Crypto.getSalt(check);
+      var snap = { check: check, salt: salt, blob: Crypto.encrypt(JSON.stringify(passwords), newPassword, salt) };
+      var history = wx.getStorageSync(KEYS.HISTORY);
+      if (history) {
+        var items = Array.isArray(history) ? history : JSON.parse(Crypto.decrypt(history, oldPassword));
+        if (!Array.isArray(items)) throw new Error('Invalid generator history');
+        snap.history = Crypto.encrypt(JSON.stringify(items), newPassword, salt);
+      }
+      Sync.storeLocal(snap);
     } catch (e) { return { ok: false, message: '保存失败，请重试' }; }
     this.globalData.masterPassword = newPassword;
     this.globalData.passwords = passwords;
-    this.savePasswords();
+    Crypto.clearKeyCache();
+    this.syncAfterSave();
     return { ok: true };
   },
 
@@ -233,19 +243,47 @@ App({
   },
 
   loadPasswords: function () {
-    var result = [];
     try {
       var encrypted = wx.getStorageSync(KEYS.VAULT);
       if (Crypto.isEncryptedBlob(encrypted) && this.globalData.masterPassword) {
         var decrypted = Crypto.decrypt(encrypted, this.globalData.masterPassword);
         if (decrypted) {
           var parsed = JSON.parse(decrypted);
-          if (Array.isArray(parsed)) result = parsed.map(this.normalizeEntry);
+          if (Array.isArray(parsed)) {
+            this.globalData.passwords = parsed.map(this.normalizeEntry);
+            return this.globalData.passwords;
+          }
         }
       }
-    } catch (e) { result = []; }
-    this.globalData.passwords = result;
-    return result;
+    } catch (e) {}
+    return null;
+  },
+
+  syncAfterSave: function () {
+    Sync.push(this).then(function (result) {
+      if (result.status === 'conflict_pending') wx.showToast({ title: '云端有冲突，本机已保存', icon: 'none' });
+    }).catch(function () { wx.showToast({ title: '已本地保存，云同步待重试', icon: 'none' }); });
+  },
+
+  syncNow: function () { return Sync.pull(this); },
+
+  loadGeneratorHistory: function () {
+    if (!this.globalData.isUnlocked) throw new Error('Locked');
+    var raw = wx.getStorageSync(KEYS.HISTORY);
+    if (!raw) return [];
+    if (Array.isArray(raw)) {
+      // Migrate old plaintext history without dropping entries.
+      this.saveGeneratorHistory(raw);
+      return raw;
+    }
+    var history = JSON.parse(Crypto.decrypt(raw, this.globalData.masterPassword));
+    if (!Array.isArray(history)) throw new Error('Invalid generator history');
+    return history;
+  },
+
+  saveGeneratorHistory: function (history) {
+    if (!this.globalData.isUnlocked || !this.globalData.masterPassword) throw new Error('Locked');
+    wx.setStorageSync(KEYS.HISTORY, Crypto.encrypt(JSON.stringify(history), this.globalData.masterPassword, this.vaultSalt()));
   },
 
   savePasswords: function () {
@@ -256,12 +294,8 @@ App({
         this.globalData.masterPassword,
         this.vaultSalt()
       );
-      wx.setStorageSync(KEYS.VAULT, blob);
-      if (!this.vaultSalt()) {
-        wx.setStorageSync(KEYS.SALT, Crypto.getSalt(blob));
-      }
-      Sync.markDirty();
-      Sync.push(this).catch(function (e) { console.warn('云端上传失败: ' + e.message); });
+      Sync.storeLocal({ blob: blob, check: wx.getStorageSync(KEYS.CHECK), salt: Crypto.getSalt(blob) });
+      this.syncAfterSave();
       return true;
     } catch (e) { return false; }
   },
@@ -294,12 +328,13 @@ App({
   },
 
   addPassword: function (entry) {
-    var item = this.normalizeEntry(entry);
+    var item;
+    try { item = this.normalizeEntry(entry); } catch (e) { return null; }
     var now = new Date().toISOString();
     if (!item.createdAt) item.createdAt = now;
     item.updatedAt = now;
     this.globalData.passwords.unshift(item);
-    this.savePasswords();
+    if (!this.savePasswords()) { this.globalData.passwords.shift(); return null; }
     return item;
   },
 
@@ -311,8 +346,9 @@ App({
         merged.id = id;
         merged.createdAt = list[i].createdAt || merged.createdAt;
         merged.updatedAt = new Date().toISOString();
+        var previous = list[i];
         list[i] = merged;
-        this.savePasswords();
+        if (!this.savePasswords()) { list[i] = previous; return false; }
         return true;
       }
     }
@@ -323,8 +359,8 @@ App({
     var list = this.globalData.passwords || [];
     for (var i = 0; i < list.length; i++) {
       if (list[i].id === id) {
-        list.splice(i, 1);
-        this.savePasswords();
+        var removed = list.splice(i, 1)[0];
+        if (!this.savePasswords()) { list.splice(i, 0, removed); return false; }
         return true;
       }
     }
@@ -395,6 +431,7 @@ App({
     else if (data && Array.isArray(data.items)) items = data.items;
     if (!items) return { ok: false, message: '数据里没有找到密码条目' };
 
+    if (!Random.isSeeded()) { Random.seed(); return { ok: false, message: '安全随机源未就绪，请重试' }; }
     var added = 0, skipped = 0;
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
@@ -405,7 +442,10 @@ App({
       this.globalData.passwords.unshift(entry);
       added++;
     }
-    if (added > 0) this.savePasswords();
+    if (added > 0 && !this.savePasswords()) {
+      this.globalData.passwords.splice(0, added);
+      return { ok: false, message: '保存失败，未导入数据' };
+    }
     return { ok: true, added: added, skipped: skipped };
   },
 

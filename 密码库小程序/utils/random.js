@@ -16,11 +16,8 @@
 //   并用这些输出覆写 CryptoJS.lib.WordArray.random，从根上堵住那个报错。
 //
 // 安全说明：
-//   种子只用于生成 salt 与 IV，**不参与密钥派生**。
-//   加密密钥来自 PBKDF2(主密码)，其强度只取决于主密码本身。
-//   因此即便极端情况下种子退化为弱随机，也不会削弱密文的机密性
-//   （最坏情形是 IV 可预测，而本应用不存在攻击者可控明文的场景）。
-//   正常情况下种子来自系统 CSPRNG，是密码学安全的。
+//   随机数用于 salt、IV、生成密码等敏感操作；系统安全随机源未就绪时
+//   拒绝生成，而不是退回到 Math.random。
 
 var CryptoJS = require('./crypto-js.js');
 
@@ -60,10 +57,6 @@ function toBytes(buf) {
     }
   } catch (e) { /* 忽略 */ }
   return [];
-}
-
-function sha256Hex(text) {
-  return CryptoJS.SHA256(String(text)).toString(CryptoJS.enc.Hex);
 }
 
 // message 在前、key 在后，与 CryptoJS 的签名一致
@@ -109,23 +102,6 @@ function generateHex(nBytes) {
 
 // 极端情况下的引导种子：保证任何环境下都不会抛错。
 // 真正的安全种子由 seedAsync() 随后覆盖。
-function bootstrapWeakSeed() {
-  var parts = [String(Date.now()), String(generatedSinceSeed)];
-  for (var i = 0; i < 8; i++) parts.push(String(Math.random()));
-  try {
-    if (typeof performance !== 'undefined' && performance && performance.now) {
-      parts.push(String(performance.now()));
-    }
-  } catch (e) { /* 忽略 */ }
-  try {
-    if (typeof wx !== 'undefined' && typeof wx.getSystemInfoSync === 'function') {
-      var info = wx.getSystemInfoSync() || {};
-      parts.push(String(info.brand) + String(info.model) + String(info.system) + String(info.pixelRatio));
-    }
-  } catch (e) { /* 忽略 */ }
-  instantiate(sha256Hex(parts.join('|')));
-}
-
 function applySeed(seedHex) {
   if (!seedHex || seedHex.length < MIN_SEED_BYTES * 2) return false;
   instantiate(seedHex);
@@ -201,6 +177,10 @@ function maybeReseed() {
 function bytes(n) {
   var len = Math.floor(n);
   if (!(len > 0)) return [];
+  if (!seededBySystem) {
+    seedAsync();
+    if (!seededBySystem) throw new Error('Secure randomness is not ready');
+  }
   maybeReseed();
   var hex = generateHex(len);
   var out = [];
@@ -274,7 +254,6 @@ function __setSeedForTest(seedHex) {
 
 // ---------------- 初始化 ----------------
 
-bootstrapWeakSeed();
 seedAsync();
 
 // 覆写 CryptoJS 的随机数实现：这是修复

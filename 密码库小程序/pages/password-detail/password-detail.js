@@ -113,7 +113,7 @@ Page({
       confirmColor: '#e94560',
       success: function (res) {
         if (!res.confirm) return;
-        app.deletePassword(self.data.id);
+        if (!app.deletePassword(self.data.id)) return wx.showToast({ title: '删除失败', icon: 'none' });
         wx.showToast({ title: '已删除', icon: 'success' });
         setTimeout(function () { wx.navigateBack(); }, 700);
       }
@@ -128,10 +128,11 @@ Page({
       confirmText: '生成',
       success: function (res) {
         if (!res.confirm) return;
-        var pwd = passwordUtil.generatePassword(20, {
+        var pwd;
+        try { pwd = passwordUtil.generatePassword(20, {
           uppercase: true, lowercase: true, numbers: true, symbols: true
-        });
-        app.updatePassword(self.data.id, { password: pwd });
+        }); } catch (e) { return wx.showToast({ title: '安全随机源未就绪，请重试', icon: 'none' }); }
+        if (!app.updatePassword(self.data.id, { password: pwd })) return wx.showToast({ title: '保存失败', icon: 'none' });
         self.loadEntry();
         self.setData({ showPassword: true });
         wx.showToast({ title: '已替换，记得保存到对应网站', icon: 'none' });

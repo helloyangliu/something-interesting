@@ -34,6 +34,16 @@
     <!-- 数据管理 -->
     <view class="settings-group">
       <text class="group-title">数据管理</text>
+      <view class="setting-item" bindtap="syncNow">
+        <view class="setting-left">
+          <text class="setting-icon">☁️</text>
+          <view class="setting-info">
+            <text class="setting-name">立即同步</text>
+            <text class="setting-desc">重试云端连接及处理同步冲突</text>
+          </view>
+        </view>
+        <text class="arrow">›</text>
+      </view>
 
       <view class="setting-item" bindtap="exportData">
         <view class="setting-left">

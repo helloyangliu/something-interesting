@@ -98,6 +98,21 @@ Page({
   },
 
   // ---------------- 导入 / 导出 ----------------
+  syncNow: function () {
+    if (!app.ensureUnlocked() || this.syncing) return;
+    var self = this;
+    this.syncing = true;
+    wx.showToast({ title: '正在同步', icon: 'loading', duration: 1500 });
+    app.syncNow().then(function (r) {
+      self.syncing = false;
+      if (!app.globalData.isUnlocked) return;
+      self.refresh();
+      wx.showToast({ title: r.status === 'conflict_pending' ? '冲突未处理，数据保留' : '同步完成', icon: 'none' });
+    }).catch(function () {
+      self.syncing = false;
+      wx.showToast({ title: '同步失败，本机数据保留', icon: 'none' });
+    });
+  },
 
   exportData: function () {
     var passwords = app.globalData.passwords || [];
@@ -222,8 +237,12 @@ Page({
           confirmColor: '#e94560',
           success: function (res2) {
             if (!res2.confirm) return;
+            var previous = app.globalData.passwords;
             app.globalData.passwords = [];
-            app.savePasswords();
+            if (!app.savePasswords()) {
+              app.globalData.passwords = previous;
+              return wx.showToast({ title: '清空失败', icon: 'none' });
+            }
             self.refresh();
             wx.showToast({ title: '已清空', icon: 'success' });
           }

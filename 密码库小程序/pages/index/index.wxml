@@ -13,6 +13,8 @@
       <text class="app-title">密码库</text>
       <text class="app-subtitle" wx:if="{{mode === 'create'}}">先设主密码，它丢了我们也找不回来</text>
       <text class="app-subtitle" wx:elif="{{mode === 'change'}}">换个主密码，数据会重新加密</text>
+      <text class="app-subtitle" wx:elif="{{mode === 'restoring'}}">正在检查云端密码库</text>
+      <text class="app-subtitle" wx:elif="{{mode === 'restore_error'}}">云端连接未完成</text>
       <text class="app-subtitle" wx:else>输入主密码解锁</text>
     </view>
 
@@ -42,7 +44,7 @@
       </block>
 
       <!-- 创建 / 解锁：主密码 -->
-      <block wx:if="{{mode !== 'change'}}">
+      <block wx:if="{{mode === 'create' || mode === 'unlock'}}">
         <view class="input-group">
           <input
             class="password-input {{showPassword ? '' : 'masked'}}"
@@ -111,12 +113,15 @@
     </view>
 
     <!-- 按钮 -->
-    <button class="unlock-btn {{cooldownLeft > 0 ? 'disabled' : ''}}" bindtap="submit">
+    <button class="unlock-btn {{cooldownLeft > 0 ? 'disabled' : ''}}" bindtap="submit" disabled="{{submitting || cooldownLeft > 0}}" loading="{{submitting}}">
       <block wx:if="{{cooldownLeft > 0}}">请等待 {{cooldownLeft}} 秒</block>
       <block wx:elif="{{mode === 'create'}}">✨ 创建密码库</block>
       <block wx:elif="{{mode === 'change'}}">✅ 确认修改</block>
+      <block wx:elif="{{mode === 'restoring'}}">正在检查</block>
+      <block wx:elif="{{mode === 'restore_error'}}">重试云端连接</block>
       <block wx:else>🔓 解锁</block>
     </button>
+    <button wx:if="{{mode === 'restore_error' && !legacy}}" bindtap="createOffline">仅创建本机密码库</button>
 
     <!-- 提示 -->
     <view class="tips">

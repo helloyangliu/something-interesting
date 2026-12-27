@@ -1,0 +1,90 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Crypto = require('../utils/crypto');
+const Random = require('../utils/random');
+Random.__setSeedForTest('ab'.repeat(64));
+const Api = require('../utils/api');
+const Sync = require('../utils/sync');
+const db = new Map();
+let remote, saved, failKey, modalChoice, delayUpload;
+global.wx = {
+  getStorageSync: k => db.has(k) ? db.get(k) : '',
+  setStorageSync(k, v) { if (failKey === k) { failKey = null; throw Error('storage full'); } db.set(k, v); },
+  showActionSheet(o) { if (modalChoice === undefined) o.fail(); else o.success({tapIndex: modalChoice}); },
+  showModal(o) { o.success({confirm: false}); },
+  showToast() {}
+};
+const pwd = 'test-only-password';
+const makeVault = items => {
+  const check = Crypto.encrypt('PASSWORD_VAULT_V1', pwd);
+  const salt = Crypto.getSalt(check);
+  return {check, salt, blob: Crypto.encrypt(JSON.stringify(items), pwd, salt)};
+};
+const one = makeVault([{name: 'fake entry'}]);
+const two = makeVault([{name: 'another fake entry'}]);
+const app = {globalData: {masterPassword: pwd, isUnlocked: true}, loadPasswords() {}};
+let realApp;
+Api.getVault = async () => remote;
+Api.putVault = async payload => {
+  saved = payload;
+  if (delayUpload) await delayUpload;
+  if ((remote.exists ? remote.revision : 0) !== payload.revision) throw Error('409');
+  remote = {...payload, exists:true, revision:payload.revision+1};
+  return {revision: remote.revision};
+};
+function reset() { db.clear(); remote = {exists:false}; saved = undefined; failKey = null; modalChoice = undefined; delayUpload = undefined; }
+
+test('initial upload and concurrent edits are serialized and latest edit stays dirty until uploaded', async () => {
+  reset(); Sync.storeLocal(one);
+  let release; delayUpload = new Promise(r => { release = r; });
+  const first = Sync.push(app);
+  await new Promise(r => setImmediate(r));
+  Sync.storeLocal(two);
+  const second = Sync.push(app);
+  release(); await first; await second;
+  assert.equal(remote.blob, two.blob); assert.equal(remote.revision, 2); assert.equal(Sync.isDirty(), false);
+});
+test('remote conflict kept pending; cancel never overwrites either copy', async () => {
+  reset(); Sync.storeLocal(one); remote = {...two, exists:true, revision:3};
+  assert.equal((await Sync.push(app)).status, 'conflict_pending');
+  modalChoice = 1;
+  assert.equal((await Sync.pull(app)).status, 'conflict_pending');
+  assert.equal(db.get(Sync.KEYS.VAULT), one.blob); assert.equal(remote.blob, two.blob); assert.equal(saved, undefined);
+});
+test('new device restoration validates remote shape and refuses overwrite of existing local data', async () => {
+  reset(); remote = {...one, exists:true, revision:4};
+  assert.equal(await Sync.restore(), true); assert.equal(db.get(Sync.KEYS.VAULT), one.blob);
+  await assert.rejects(Sync.restore());
+  reset(); remote = {exists:true, revision:1, blob:'broken'};
+  await assert.rejects(Sync.restore()); assert.equal(db.size, 0);
+});
+test('failed local write rolls back previous ciphertext and dirty state', () => {
+  reset(); Sync.storeLocal(one); failKey = Sync.KEYS.CHECK;
+  assert.throws(() => Sync.storeLocal(two)); assert.equal(db.get(Sync.KEYS.VAULT), one.blob);
+  assert.equal(db.get(Sync.KEYS.CHECK), one.check);
+});
+test('remote encrypted with another password does not replace unlocked local vault', async () => {
+  reset(); Sync.storeLocal(one); await Sync.push(app);
+  const check = Crypto.encrypt('PASSWORD_VAULT_V1','different-password'); const salt = Crypto.getSalt(check);
+  remote = {exists:true, revision:2, check, salt, blob:Crypto.encrypt('[]','different-password',salt)};
+  await assert.rejects(Sync.pull(app)); assert.equal(db.get(Sync.KEYS.VAULT), one.blob);
+});
+test('unlock rejects corrupt vault instead of loading empty data', () => {
+  reset(); Sync.storeLocal(one); db.set(Sync.KEYS.VAULT, 'corrupt');
+  global.App = value => { realApp = value; }; require('../app');
+  assert.equal(realApp.unlock(pwd), false); assert.equal(realApp.globalData.isUnlocked, false);
+  assert.equal(db.get(Sync.KEYS.VAULT), 'corrupt');
+});
+test('generator history migrates to encrypted storage and survives master password change', () => {
+  reset(); Sync.storeLocal(one);
+  const history = [{password:'synthetic-test-only',time:'test'}];
+  db.set('passwordHistory',history);
+  assert.equal(realApp.unlock(pwd), true);
+  assert.ok(Crypto.isEncryptedBlob(db.get('passwordHistory')));
+  assert.deepEqual(realApp.loadGeneratorHistory(),history);
+  realApp.syncAfterSave = () => {};
+  assert.equal(realApp.changeMasterPassword(pwd,'new-test-password').ok,true);
+  assert.deepEqual(realApp.loadGeneratorHistory(),history);
+  assert.equal(Crypto.decrypt(db.get('passwordHistory'),pwd),'');
+  realApp.lock();
+});
