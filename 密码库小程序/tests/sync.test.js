@@ -28,7 +28,7 @@ Api.getVault = async () => remote;
 Api.putVault = async payload => {
   saved = payload;
   if (delayUpload) await delayUpload;
-  if ((remote.exists ? remote.revision : 0) !== payload.revision) throw Error('409');
+  if ((remote.exists ? remote.revision : 0) !== payload.revision) throw Object.assign(Error('409'), {statusCode: 409});
   remote = {...payload, exists:true, revision:payload.revision+1};
   return {revision: remote.revision};
 };
@@ -87,4 +87,25 @@ test('generator history migrates to encrypted storage and survives master passwo
   assert.deepEqual(realApp.loadGeneratorHistory(),history);
   assert.equal(Crypto.decrypt(db.get('passwordHistory'),pwd),'');
   realApp.lock();
+});
+
+test('409 during PUT reloads cloud and cancellation preserves both copies', {timeout: 3000}, async () => {
+  reset(); Sync.storeLocal(one);
+  let release;
+  delayUpload = new Promise(r => { release = r; });
+  const first = Sync.push(app);
+  await new Promise(r => setImmediate(r));
+  remote = {...two, exists: true, revision: 1};
+  const original = wx.showActionSheet;
+  let prompts = 0;
+  wx.showActionSheet = o => { prompts++; o.fail(); };
+  try {
+    release();
+    assert.equal((await first).status, 'conflict_pending');
+    assert.equal(prompts, 1);
+    assert.equal(db.get(Sync.KEYS.VAULT), one.blob);
+    assert.equal(remote.blob, two.blob);
+    assert.equal(Sync.isDirty(), true);
+    assert.equal((await Sync.push(app)).status, 'conflict_pending');
+  } finally { wx.showActionSheet = original; }
 });

@@ -44,7 +44,7 @@ function validateRemote(r) {
   }
   return r;
 }
-function upload(snap, revision) {
+function upload(snap, revision, app) {
   if (!snap.blob || !snap.check) return Promise.resolve({ status: 'nothing' });
   return Api.putVault({ blob: snap.blob, check: snap.check, salt: snap.salt, revision: revision }).then(function (res) {
     if (!res || !validRevision(res.revision) || res.revision <= revision) throw new Error('Invalid upload revision');
@@ -54,6 +54,16 @@ function upload(snap, revision) {
     patch[KEYS.DIRTY] = !same(snapshot(), snap);
     transaction(patch);
     return { status: 'pushed', revision: res.revision };
+  }, function (err) {
+    if (!err || err.statusCode !== 409) throw err;
+    // Stay inside the current queue slot. Calling pull() here would deadlock.
+    // A second conflict after confirmation needs a new manual sync.
+    var pending = { status: 'conflict_pending' };
+    if (!app || !same(snapshot(), snap)) return pending;
+    return Api.getVault().then(validateRemote).then(function (remote) {
+      if (!remote.exists || !same(snapshot(), snap)) return pending;
+      return conflict(app, remote, snap, true);
+    });
   });
 }
 function adopt(app, remote, expected) {
@@ -102,7 +112,7 @@ function reconcile(app, interactive) {
     if (!remote.exists) {
       if (!local.check) return { status: 'empty' };
       if (rev !== 0) throw new Error('Cloud vault missing; local data retained');
-      return upload(local, 0);
+      return upload(local, 0, app);
     }
     if (!local.check) return adopt(app, remote, local);
     if (rev === 0 || remote.revision !== rev) {
@@ -110,7 +120,7 @@ function reconcile(app, interactive) {
       if (!interactive) return { status: 'conflict_pending' };
       return adopt(app, remote, local);
     }
-    if (dirty) return upload(local, rev);
+    if (dirty) return upload(local, rev, app);
     return { status: 'up_to_date', revision: rev };
   });
 }
