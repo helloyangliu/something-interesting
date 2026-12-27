@@ -2,6 +2,7 @@
 var Crypto = require('./utils/crypto.js');
 var Categories = require('./utils/categories.js');
 var Random = require('./utils/random.js');
+var Sync = require('./utils/sync.js');
 
 var KEYS = {
   VAULT: 'encrypted_passwords',
@@ -40,8 +41,8 @@ App({
   },
 
   onLaunch: function () {
+    this.initTheme();
     this.loadSettings();
-    this.initTheme(); 
   },
 
   onShow: function () {
@@ -83,7 +84,8 @@ App({
     if (this.globalData.isDark) {
       wx.setNavigationBarColor({
         frontColor: '#ffffff',
-        backgroundColor: '#121212'
+        backgroundColor: '#121212',
+        animation: { duration: 0 }
       });
       wx.setBackgroundColor({
         backgroundColor: '#121212',
@@ -93,7 +95,8 @@ App({
     } else {
       wx.setNavigationBarColor({
         frontColor: '#000000',
-        backgroundColor: '#FDF5E6'
+        backgroundColor: '#FDF5E6',
+        animation: { duration: 0 }
       });
       wx.setBackgroundColor({
         backgroundColor: '#FDF5E6',
@@ -179,6 +182,7 @@ App({
     this.globalData.masterPassword = password;
     this.globalData.isUnlocked = true;
     this.globalData.passwords = [];
+    this.savePasswords();
     return true;
   },
 
@@ -188,6 +192,7 @@ App({
     this.globalData.isUnlocked = true;
     this.globalData.hideAt = 0;
     this.loadPasswords();
+    Sync.pull(this).catch(function (e) { console.warn('云端同步失败: ' + e.message); });
     return true;
   },
 
@@ -255,6 +260,8 @@ App({
       if (!this.vaultSalt()) {
         wx.setStorageSync(KEYS.SALT, Crypto.getSalt(blob));
       }
+      Sync.markDirty();
+      Sync.push(this).catch(function (e) { console.warn('云端上传失败: ' + e.message); });
       return true;
     } catch (e) { return false; }
   },

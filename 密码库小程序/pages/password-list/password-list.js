@@ -87,7 +87,6 @@ Page({
   stopPropagation: function () {},
   goToAddPassword: function () { wx.navigateTo({ url: '/pages/add-password/add-password' }); },
   goToDetail: function (e) { wx.navigateTo({ url: '/pages/password-detail/password-detail?id=' + e.currentTarget.dataset.id }); },
-  goToGenerator: function () { wx.navigateTo({ url: '/pages/password-generator/password-generator' }); },
   goToSecurityCheck: function () { wx.navigateTo({ url: '/pages/security-check/security-check' }); },
   goToSettings: function () { wx.navigateTo({ url: '/pages/settings/settings' }); },
 

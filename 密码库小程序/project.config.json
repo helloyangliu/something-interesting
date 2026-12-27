@@ -68,9 +68,18 @@
   "simulatorPluginLibVersion": {},
   "packOptions": {
     "ignore": [
-      { "type": "folder", "value": ".workbuddy" },
-      { "type": "folder", "value": "dist" },
-      { "type": "folder", "value": "src" }
+      {
+        "value": ".workbuddy",
+        "type": "folder"
+      },
+      {
+        "value": "dist",
+        "type": "folder"
+      },
+      {
+        "value": "src",
+        "type": "folder"
+      }
     ],
     "include": []
   },

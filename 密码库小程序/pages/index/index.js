@@ -1,6 +1,7 @@
 // pages/index/index.js - 首页：首次创建 / 解锁 / 修改主密码
 var app = getApp();
 var passwordUtil = require('../../utils/password.js');
+var Sync = require('../../utils/sync.js');
 
 var MAX_ATTEMPTS = 5;        // 连续错误次数上限
 var COOLDOWN_SECONDS = 30;   // 触发上限后的冷却时间
@@ -29,7 +30,16 @@ Page({
     if (opts.mode === 'change' && app.globalData.isUnlocked) {
       mode = 'change';
     } else if (!app.isInitialized()) {
-      mode = 'create';
+      // 本机没有密码库：先看云端有没有，有就恢复，没有才让用户创建
+      var self = this;
+      wx.setNavigationBarTitle({ title: '密码库' });
+      this.setData({ legacy: app.hasLegacyData() });
+      Sync.restore().then(function (restored) {
+        self.setData({ mode: restored ? 'unlock' : 'create' });
+      }).catch(function () {
+        self.setData({ mode: 'create' });
+      });
+      return;
     }
 
     wx.setNavigationBarTitle({ title: mode === 'change' ? '修改主密码' : '密码库' });

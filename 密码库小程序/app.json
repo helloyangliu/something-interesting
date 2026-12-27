@@ -5,16 +5,17 @@
     "pages/password-list/password-list",
     "pages/password-detail/password-detail",
     "pages/add-password/add-password",
-    "pages/password-generator/password-generator",
     "pages/security-check/security-check",
     "pages/settings/settings",
     "pages/cipher-decoder/cipher-decoder"
   ],
   "window": {
-    "navigationBarBackgroundColor": "#1a1a2e",
-    "navigationBarTextStyle": "white",
+    "navigationBarBackgroundColor": "#FDF5E6",
+    "navigationBarTextStyle": "black",
     "navigationBarTitleText": "密码库",
-    "backgroundColor": "#16213e",
+    "backgroundColor": "#FDF5E6",
+    "backgroundColorTop": "#FDF5E6",
+    "backgroundColorBottom": "#FDF5E6",
     "backgroundTextStyle": "dark",
     "enablePullDownRefresh": false
   },

@@ -251,7 +251,7 @@ Page({
     wx.showModal({
       title: '关于密码库',
       content: '密码库 v' + this.data.version +
-        '\n\n数据全部保存在本机，不会上传到任何服务器。' +
+        '\n\n数据在本机用主密码加密后才同步到你的服务器，服务器只存密文。' +
         '\n加密方式：PBKDF2 + AES-256-CBC + HMAC 校验。' +
         '\n\n主密码一旦忘记，数据无法找回——这不是我们小气，是数学。',
       showCancel: false

@@ -7,6 +7,8 @@ Page({
   data: {
     isDark: false, // 新增：双主题状态
     isEdit: false,
+    showGenerator: false,
+    generatorReady: false,
     id: '',
     name: '',
     username: '',
@@ -120,21 +122,29 @@ Page({
   // ---------------- 生成器 ----------------
 
   goToGenerator: function () {
-    var self = this;
-    wx.navigateTo({
-      url: '/pages/password-generator/password-generator?from=add',
-      events: {
-        acceptPassword: function (pwd) {
-          if (!pwd) return;
-          self.setData({
-            password: pwd,
-            showPassword: true,
-            strength: passwordUtil.checkPasswordStrength(pwd)
-          });
-          wx.showToast({ title: '已填入生成的密码', icon: 'none' });
-        }
-      }
+    if (this.data.showGenerator || this.data.saving) return;
+    this.setData({ showGenerator: true, generatorReady: true });
+    wx.setNavigationBarTitle({ title: '密码生成器' });
+    wx.pageScrollTo({ scrollTop: 0, duration: 0 });
+  },
+
+  showForm: function () {
+    if (!this.data.showGenerator) return;
+    this.setData({ showGenerator: false });
+    wx.setNavigationBarTitle({ title: this.data.isEdit ? '编辑密码' : '添加密码' });
+    wx.pageScrollTo({ scrollTop: 0, duration: 0 });
+  },
+
+  acceptPassword: function (e) {
+    var pwd = e.detail.password;
+    if (!pwd) return;
+    this.setData({
+      password: pwd,
+      showPassword: true,
+      strength: passwordUtil.checkPasswordStrength(pwd)
     });
+    this.showForm();
+    wx.showToast({ title: '已填入生成的密码', icon: 'none' });
   },
 
   // ---------------- 保存 ----------------

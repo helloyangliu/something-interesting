@@ -122,12 +122,8 @@
     <view class="tips">
       <text wx:if="{{mode === 'create'}}" class="tip-text">💡 主密码用于加密全部数据，我们不会保存它\n忘记了就无法恢复，请自行记牢</text>
       <text wx:elif="{{mode === 'change'}}" class="tip-text">💡 修改后全部数据会用新密码重新加密\n旧主密码立即失效</text>
-      <text wx:else class="tip-text">💡 数据仅保存在本机，不会上传到任何服务器</text>
+      <text wx:else class="tip-text">💡 数据在本机加密后才同步到你的服务器，服务器只存密文</text>
     </view>
   </view>
 
-  <!-- 转发给朋友 -->
-  <view class="share-row">
-    <button class="share-btn" open-type="share">📤 转发给朋友</button>
-  </view>
 </view>
