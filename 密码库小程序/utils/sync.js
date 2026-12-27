@@ -42,11 +42,24 @@ function isDirty() {
   return !!readKey(KEYS.DIRTY);
 }
 
+// 上传队列：同一时刻只允许一个 PUT 在飞，期间的新改动合并成下一次上传。
+// 否则连续保存会用同一个旧版本号连发两次，第二次被服务器判成冲突而丢掉。
+var pushing = false;
+var pending = false;
+
 // 上传本机密文。baseRevision 不传就用本机记的版本号
 function push(app, baseRevision) {
+  if (pushing) {
+    pending = true;
+    return Promise.resolve({ status: 'queued' });
+  }
+
   var snap = snapshot();
   if (!snap.blob || !snap.check) return Promise.resolve({ status: 'nothing' });
-  var rev = typeof baseRevision === 'number' ? baseRevision : getRev();
+
+  pushing = true;
+  var rev = (typeof baseRevision === 'number') ? baseRevision : getRev();
+
   return Api.putVault({
     blob: snap.blob,
     check: snap.check,
@@ -55,7 +68,27 @@ function push(app, baseRevision) {
   }).then(function (res) {
     try { wx.setStorageSync(KEYS.REV, res.revision); } catch (e) {}
     clearDirty();
+    pushing = false;
+    if (pending) {
+      pending = false;
+      return push(app);
+    }
     return { status: 'pushed', revision: res.revision };
+  }).catch(function (err) {
+    pushing = false;
+    if (err.statusCode === 409) {
+      // 云端版本比本地新（另一台设备改过）：先拉取，交给用户选择
+      pending = false;
+      return pull(app).then(function (r) {
+        if (r.status === 'pulled') return { status: 'conflict_resolved', revision: r.revision };
+        return { status: 'conflict', revision: r.revision };
+      });
+    }
+    if (pending) {
+      pending = false;
+      return push(app);
+    }
+    throw err;
   });
 }
 
