@@ -234,3 +234,26 @@
 
 .mt-20 { margin-top: 20rpx; }
 .mt-30 { margin-top: 30rpx; }
+.database-options {
+  width: 100%;
+  max-width: 620rpx;
+}
+
+.database-options .database-option {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 28rpx 32rpx;
+  background: var(--card-bg);
+  color: var(--text-main);
+  text-align: left;
+  border: 2rpx solid var(--border-color);
+  border-radius: 24rpx;
+  line-height: 1.5;
+}
+
+.database-options .database-option + .database-option { margin-top: 24rpx; }
+.database-option::after { border: 0; }
+.database-option:active { opacity: 0.75; }
+.database-title { display: block; font-weight: 600; font-size: 34rpx; }
+.database-desc { display: block; font-size: 26rpx; color: var(--text-sub); margin-top: 6rpx; }
+.switch-database { color: #e94560; font-size: 28rpx; padding: 26rpx; }

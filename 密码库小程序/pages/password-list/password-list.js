@@ -14,6 +14,7 @@ Page({
     currentCategory: 'all',
     categories: Categories.FILTERS,
     showEmpty: false,
+    screenCenterY: 0,
     emptyType: 'empty',
     banner: null
   },
@@ -22,8 +23,21 @@ Page({
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     if (!app.ensureUnlocked()) return;
     // 提前获取主题状态
-    this.setData({ isDark: app.globalData.isDark });
+    this.setData({ isDark: app.globalData.isDark, screenCenterY: this.getScreenCenterY() });
     this.refresh();
+  },
+
+  getScreenCenterY: function () {
+    if (!wx.getWindowInfo) return 0;
+    var info = wx.getWindowInfo();
+    // 将屏幕中线换算到原生导航栏下方的页面坐标。
+    var top = info.screenTop || (info.screenHeight - info.windowHeight);
+    var center = info.screenHeight / 2 - top;
+    return center > 0 && center < info.windowHeight ? center : 0;
+  },
+
+  onResize: function () {
+    this.setData({ screenCenterY: this.getScreenCenterY() });
   },
 
   onShow: function () {

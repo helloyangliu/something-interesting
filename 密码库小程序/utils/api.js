@@ -1,17 +1,21 @@
-// utils/api.js - 云端接口封装（wx.request）
-//
-// BASE_URL：必须使用证书有效的 HTTPS 服务，并在微信公众平台配置合法域名。
-// 当前 IP 是待配置 TLS 的原服务器地址，不代表已经具备 HTTPS 能力。
-
-// Set to the registered HTTPS API domain after TLS is configured on the server.
-var BASE_URL = 'https://47.110.47.64:3000';
-var TOKEN_KEY = 'vault_api_token';
-var TIMEOUT = 10000;
+// Isolated development copy. No public HTTP endpoint or fallback.
+var profile = require('./local-profile.js');
+var local = profile.mode === 'local';
+var BASE_URL = local ? 'http://127.0.0.1:17361' : 'http://127.0.0.1:17362';
+var TOKEN_KEY = 'vault-dev:' + profile.mode + ':token';
+function isSimulator() {
+  try {
+    var info = wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync();
+    return (local || profile.mode === 'tunnel') && info.platform === 'devtools' &&
+      wx.getAccountInfoSync().miniProgram.envVersion === 'develop';
+  } catch (e) { return false; }
+}
+var TIMEOUT = 25000;
 var loginPending = null;
 
 function request(method, path, data) {
   return new Promise(function (resolve, reject) {
-    if (!/^https:\/\//i.test(BASE_URL)) return reject(new Error('HTTPS API required'));
+    if (!isSimulator()) return reject(new Error('仅支持本机微信开发者工具联调'));
     var header = { 'content-type': 'application/json' };
     var token = '';
     try { token = wx.getStorageSync(TOKEN_KEY) || ''; } catch (e) { token = ''; }
@@ -43,11 +47,13 @@ function request(method, path, data) {
   });
 }
 
-// 用 wx.login 的 code 换服务端 token
+// 本机使用临时配对码，隧道模式才调用微信登录。
 function login() {
   if (loginPending) return loginPending;
   loginPending = new Promise(function (resolve, reject) {
-    wx.login({
+    if (!isSimulator()) return reject(new Error('仅支持本机模拟器'));
+    var performLogin = local ? function (opts) { opts.success({ code: profile.code }); } : function (opts) { wx.login(opts); };
+    performLogin({
       success: function (r) {
         if (!r || !r.code) {
           reject(new Error('wx.login 没有返回 code'));
@@ -72,13 +78,10 @@ function login() {
 function authed(method, path, data) {
   var token = '';
   try { token = wx.getStorageSync(TOKEN_KEY) || ''; } catch (e) {}
-  var first = token ? Promise.resolve() : login();
-  return first.then(function () {
-    return request(method, path, data);
-  }).catch(function (err) {
-    if (err.statusCode !== 401) throw err;
-    return login().then(function () {
-      return request(method, path, data);
+  return (token ? Promise.resolve() : login()).then(function () {
+    return request(method, path, data).catch(function (err) {
+      if (err.statusCode !== 401) throw err;
+      return login().then(function () { return request(method, path, data); });
     });
   });
 }

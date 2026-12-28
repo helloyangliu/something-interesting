@@ -10,14 +10,26 @@
     <!-- Logo 区域 -->
     <view class="logo-section">
       <view class="logo-icon">🔐</view>
-      <text class="app-title">密码库</text>
-      <text class="app-subtitle" wx:if="{{mode === 'create'}}">先设主密码，它丢了我们也找不回来</text>
+      <text class="app-title">{{mode === 'choose' || mode === 'change' ? '密码库' : (database === 'cloud' ? '云端数据库' : '本地数据库')}}</text>
+      <text class="app-subtitle" wx:if="{{mode === 'choose'}}">请选择数据库</text>
+      <text class="app-subtitle" wx:elif="{{mode === 'create'}}">先设主密码，它丢了我们也找不回来</text>
       <text class="app-subtitle" wx:elif="{{mode === 'change'}}">换个主密码，数据会重新加密</text>
       <text class="app-subtitle" wx:elif="{{mode === 'restoring'}}">正在检查云端密码库</text>
-      <text class="app-subtitle" wx:elif="{{mode === 'restore_error'}}">云端连接未完成</text>
+      <text class="app-subtitle" wx:elif="{{mode === 'restore_error'}}">{{legacy ? "旧版本数据需要处理" : "云端连接未完成"}}</text>
       <text class="app-subtitle" wx:else>输入主密码解锁</text>
     </view>
 
+    <view wx:if="{{mode === 'choose'}}" class="database-options">
+      <button class="database-option" data-database="local" bindtap="chooseDatabase">
+        <text class="database-title">本地数据库</text>
+        <text class="database-desc">仅保存在当前设备，可离线使用</text>
+      </button>
+      <button class="database-option" data-database="cloud" bindtap="chooseDatabase">
+        <text class="database-title">云端数据库</text>
+        <text class="database-desc">加密后同步到云端，可跨设备使用</text>
+      </button>
+    </view>
+    <block wx:else>
     <!-- 旧版本数据提示 -->
     <view wx:if="{{legacy}}" class="legacy-card">
       <text class="legacy-title">⚠️ 检测到旧版本数据</text>
@@ -118,17 +130,18 @@
       <block wx:elif="{{mode === 'create'}}">✨ 创建密码库</block>
       <block wx:elif="{{mode === 'change'}}">✅ 确认修改</block>
       <block wx:elif="{{mode === 'restoring'}}">正在检查</block>
-      <block wx:elif="{{mode === 'restore_error'}}">重试云端连接</block>
+      <block wx:elif="{{mode === 'restore_error'}}">重试连接</block>
       <block wx:else>🔓 解锁</block>
     </button>
-    <button wx:if="{{mode === 'restore_error' && !legacy}}" bindtap="createOffline">仅创建本机密码库</button>
+    <view wx:if="{{mode !== 'change' && !submitting}}" class="switch-database" bindtap="backToChoice">切换数据库</view>
 
     <!-- 提示 -->
     <view class="tips">
       <text wx:if="{{mode === 'create'}}" class="tip-text">💡 主密码用于加密全部数据，我们不会保存它\n忘记了就无法恢复，请自行记牢</text>
       <text wx:elif="{{mode === 'change'}}" class="tip-text">💡 修改后全部数据会用新密码重新加密\n旧主密码立即失效</text>
-      <text wx:else class="tip-text">💡 数据在本机加密后才同步到你的服务器，服务器只存密文</text>
+      <text wx:elif="{{mode === 'unlock'}}" class="tip-text">{{database === 'cloud' ? '解锁后同步云端数据' : '数据仅保存在当前设备'}}</text>
     </view>
+    </block>
   </view>
 
 </view>

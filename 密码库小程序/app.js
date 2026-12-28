@@ -1,9 +1,12 @@
+var Database = require('./utils/database.js');
 // app.js - 密码库应用入口与数据层
 var Crypto = require('./utils/crypto.js');
 var Categories = require('./utils/categories.js');
 var Random = require('./utils/random.js');
 var Sync = require('./utils/sync.js');
 
+// 主题和声明由两套库共用，沿用已有的偏好设置。
+var PREFERENCES = 'vault-dev:tunnel:';
 var KEYS = {
   VAULT: 'encrypted_passwords',
   CHECK: 'vault_check',
@@ -58,7 +61,7 @@ App({
   // ---------------- 主题切换 ----------------
   initTheme: function () {
     try {
-      var savedTheme = wx.getStorageSync(KEYS.THEME);
+      var savedTheme = wx.getStorageSync(PREFERENCES + KEYS.THEME);
       if (savedTheme !== '') {
         this.globalData.isDark = !!savedTheme;
       }
@@ -71,7 +74,7 @@ App({
   toggleTheme: function () {
     this.globalData.isDark = !this.globalData.isDark;
     try {
-      wx.setStorageSync(KEYS.THEME, this.globalData.isDark);
+      wx.setStorageSync(PREFERENCES + KEYS.THEME, this.globalData.isDark);
     } catch (e) {
       console.error('保存主题配置失败:', e);
     }
@@ -110,7 +113,7 @@ App({
   loadSettings: function () {
     var saved = {};
     try {
-      saved = wx.getStorageSync(KEYS.SETTINGS) || {};
+      saved = wx.getStorageSync(Database.prefix() + KEYS.SETTINGS) || {};
     } catch (e) {
       saved = {};
     }
@@ -120,7 +123,7 @@ App({
   saveSettings: function (patch) {
     this.globalData.settings = Object.assign({}, this.globalData.settings, patch || {});
     try {
-      wx.setStorageSync(KEYS.SETTINGS, this.globalData.settings);
+      wx.setStorageSync(Database.prefix() + KEYS.SETTINGS, this.globalData.settings);
     } catch (e) {
       console.error('保存设置失败:', e);
     }
@@ -142,31 +145,38 @@ App({
   },
 
   // ---------------- 主密码 / 密码库状态 ----------------
+  selectDatabase: function (database) {
+    if (!Database.select(database)) return false;
+    this.lock();
+    this.loadSettings();
+    return true;
+  },
+
   isInitialized: function () {
-    try { return !!wx.getStorageSync(KEYS.CHECK); } catch (e) { return false; }
+    try { return !!wx.getStorageSync(Database.prefix() + KEYS.CHECK); } catch (e) { return false; }
   },
 
   hasLegacyData: function () {
     try {
-      var legacyFlag = wx.getStorageSync(KEYS.LEGACY_FLAG);
-      var hasNew = !!wx.getStorageSync(KEYS.CHECK);
+      var legacyFlag = wx.getStorageSync(Database.prefix() + KEYS.LEGACY_FLAG);
+      var hasNew = !!wx.getStorageSync(Database.prefix() + KEYS.CHECK);
       return !!(legacyFlag && !hasNew);
     } catch (e) { return false; }
   },
 
   clearLegacyData: function () {
     try {
-      wx.removeStorageSync(KEYS.LEGACY_FLAG);
-      wx.removeStorageSync(KEYS.LEGACY_PWD);
-      wx.removeStorageSync(KEYS.VAULT);
-      wx.removeStorageSync(KEYS.SALT);
+      wx.removeStorageSync(Database.prefix() + KEYS.LEGACY_FLAG);
+      wx.removeStorageSync(Database.prefix() + KEYS.LEGACY_PWD);
+      wx.removeStorageSync(Database.prefix() + KEYS.VAULT);
+      wx.removeStorageSync(Database.prefix() + KEYS.SALT);
     } catch (e) { console.error('清除旧数据失败:', e); }
   },
 
   verifyMasterPassword: function (password) {
     if (!password) return false;
     try {
-      var check = wx.getStorageSync(KEYS.CHECK);
+      var check = wx.getStorageSync(Database.prefix() + KEYS.CHECK);
       if (!check) return false;
       return Crypto.decrypt(check, password) === CHECK_PLAINTEXT;
     } catch (e) { return false; }
@@ -174,7 +184,7 @@ App({
 
   createVault: function (password) {
     try {
-      if (this.isInitialized() || wx.getStorageSync(KEYS.VAULT)) return false;
+      if (this.isInitialized() || wx.getStorageSync(Database.prefix() + KEYS.VAULT)) return false;
       var check = Crypto.encrypt(CHECK_PLAINTEXT, password);
       var salt = Crypto.getSalt(check);
       Sync.storeLocal({ check: check, salt: salt, blob: Crypto.encrypt('[]', password, salt) });
@@ -193,7 +203,7 @@ App({
     this.globalData.hideAt = 0;
     if (this.loadPasswords() === null) { this.lock(); return false; }
     try {
-      if (Array.isArray(wx.getStorageSync(KEYS.HISTORY))) this.loadGeneratorHistory();
+      if (Array.isArray(wx.getStorageSync(Database.prefix() + KEYS.HISTORY))) this.loadGeneratorHistory();
     } catch (e) { wx.showToast({ title: '旧生成历史尚未加密，请重试', icon: 'none' }); }
     return true;
   },
@@ -216,7 +226,7 @@ App({
       var check = Crypto.encrypt(CHECK_PLAINTEXT, newPassword);
       var salt = Crypto.getSalt(check);
       var snap = { check: check, salt: salt, blob: Crypto.encrypt(JSON.stringify(passwords), newPassword, salt) };
-      var history = wx.getStorageSync(KEYS.HISTORY);
+      var history = wx.getStorageSync(Database.prefix() + KEYS.HISTORY);
       if (history) {
         var items = Array.isArray(history) ? history : JSON.parse(Crypto.decrypt(history, oldPassword));
         if (!Array.isArray(items)) throw new Error('Invalid generator history');
@@ -239,12 +249,12 @@ App({
 
   // ---------------- 数据读写 ----------------
   vaultSalt: function () {
-    try { return wx.getStorageSync(KEYS.SALT) || ''; } catch (e) { return ''; }
+    try { return wx.getStorageSync(Database.prefix() + KEYS.SALT) || ''; } catch (e) { return ''; }
   },
 
   loadPasswords: function () {
     try {
-      var encrypted = wx.getStorageSync(KEYS.VAULT);
+      var encrypted = wx.getStorageSync(Database.prefix() + KEYS.VAULT);
       if (Crypto.isEncryptedBlob(encrypted) && this.globalData.masterPassword) {
         var decrypted = Crypto.decrypt(encrypted, this.globalData.masterPassword);
         if (decrypted) {
@@ -260,6 +270,7 @@ App({
   },
 
   syncAfterSave: function () {
+    if (!Database.isCloud()) return;
     Sync.push(this).then(function (result) {
       if (result.status === 'conflict_pending') wx.showToast({ title: '云端有冲突，本机已保存', icon: 'none' });
     }).catch(function () { wx.showToast({ title: '已本地保存，云同步待重试', icon: 'none' }); });
@@ -269,7 +280,7 @@ App({
 
   loadGeneratorHistory: function () {
     if (!this.globalData.isUnlocked) throw new Error('Locked');
-    var raw = wx.getStorageSync(KEYS.HISTORY);
+    var raw = wx.getStorageSync(Database.prefix() + KEYS.HISTORY);
     if (!raw) return [];
     if (Array.isArray(raw)) {
       // Migrate old plaintext history without dropping entries.
@@ -283,7 +294,7 @@ App({
 
   saveGeneratorHistory: function (history) {
     if (!this.globalData.isUnlocked || !this.globalData.masterPassword) throw new Error('Locked');
-    wx.setStorageSync(KEYS.HISTORY, Crypto.encrypt(JSON.stringify(history), this.globalData.masterPassword, this.vaultSalt()));
+    wx.setStorageSync(Database.prefix() + KEYS.HISTORY, Crypto.encrypt(JSON.stringify(history), this.globalData.masterPassword, this.vaultSalt()));
   },
 
   savePasswords: function () {
@@ -294,7 +305,7 @@ App({
         this.globalData.masterPassword,
         this.vaultSalt()
       );
-      Sync.storeLocal({ blob: blob, check: wx.getStorageSync(KEYS.CHECK), salt: Crypto.getSalt(blob) });
+      Sync.storeLocal({ blob: blob, check: wx.getStorageSync(Database.prefix() + KEYS.CHECK), salt: Crypto.getSalt(blob) });
       this.syncAfterSave();
       return true;
     } catch (e) { return false; }
@@ -450,11 +461,11 @@ App({
   },
 
   hasAgreed: function () {
-    try { return !!wx.getStorageSync(KEYS.AGREED); } catch (e) { return false; }
+    try { return !!wx.getStorageSync(PREFERENCES + KEYS.AGREED); } catch (e) { return false; }
   },
 
   setAgreed: function () {
-    try { wx.setStorageSync(KEYS.AGREED, true); } catch (e) {}
+    try { wx.setStorageSync(PREFERENCES + KEYS.AGREED, true); } catch (e) {}
   },
 
   KEYS: KEYS

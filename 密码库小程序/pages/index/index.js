@@ -9,7 +9,8 @@ var COOLDOWN_SECONDS = 30;   // 触发上限后的冷却时间
 Page({
   data: {
     isDark: false, // 双主题状态
-    mode: 'unlock',            // create | unlock | change
+    mode: 'choose',
+    database: '',
     password: '',
     confirmPassword: '',
     oldPassword: '',
@@ -25,40 +26,44 @@ Page({
 
   onLoad: function (options) {
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
-    var opts = options || {};
-    var mode = 'unlock';
-    if (opts.mode === 'change' && app.globalData.isUnlocked) {
-      mode = 'change';
-    } else if (!app.isInitialized()) {
-      // 本机没有密码库：先看云端有没有，有就恢复，没有才让用户创建
-      wx.setNavigationBarTitle({ title: '密码库' });
-      this.setData({ legacy: app.hasLegacyData() });
-      this.retryRestore();
+    if (options && options.mode === 'change' && app.globalData.isUnlocked) {
+      wx.setNavigationBarTitle({ title: '修改主密码' });
+      this.setData({ mode: 'change' });
       return;
     }
+    wx.setNavigationBarTitle({ title: '密码库' });
+  },
 
-    wx.setNavigationBarTitle({ title: mode === 'change' ? '修改主密码' : '密码库' });
-    this.setData({ mode: mode, legacy: app.hasLegacyData() });
+  chooseDatabase: function (e) {
+    if (this.data.mode !== 'choose') return;
+    var database = e.currentTarget.dataset.database;
+    if (!app.selectDatabase(database)) {
+      wx.showToast({ title: '同步完成后再切换', icon: 'none' });
+      return;
+    }
+    this.setData({ database: database, legacy: app.hasLegacyData() });
+    this.retryRestore();
+  },
+
+  backToChoice: function () {
+    if (this.data.submitting || this.data.mode === 'change') return;
+    this.setData({
+      mode: 'choose', database: '', legacy: false, password: '', confirmPassword: '',
+      showPassword: false, strength: null, errorMsg: ''
+    });
   },
 
   retryRestore: function () {
     var self = this;
-    if (app.isInitialized()) return this.setData({ mode: 'unlock', submitting: false });
+    if (app.isInitialized()) return this.setData({ mode: 'unlock', submitting: false, errorMsg: '' });
     if (app.hasLegacyData()) return this.setData({ mode: 'restore_error', legacy: true, errorMsg: '请先备份或处理旧版本数据。' });
+    if (this.data.database === 'local') return this.setData({ mode: 'create', submitting: false });
     this.setData({ mode: 'restoring', submitting: true, errorMsg: '' });
     Sync.restore().then(function (restored) {
       self.setData({ mode: restored ? 'unlock' : 'create', submitting: false });
     }).catch(function () {
-      self.setData({ mode: 'restore_error', submitting: false, errorMsg: '暂时无法确认云端是否已有密码库，请重试或明确选择离线创建。' });
+      self.setData({ mode: 'restore_error', submitting: false, errorMsg: '请检查网络和微信登录状态，或切换到本地数据库。' });
     });
-  },
-
-  createOffline: function () {
-    var self = this;
-    if (this.data.legacy || app.isInitialized()) return;
-    wx.showModal({ title: '离线创建', content: '尚未确认云端是否已有密码库。只创建本机库，之后同步遇到冲突时不会自动覆盖云端。', success: function (r) {
-      if (r.confirm) self.setData({ mode: 'create', errorMsg: '' });
-    } });
   },
 
   // 每次显示时同步全局主题
@@ -102,7 +107,7 @@ Page({
 
   submit: function () {
     if (this.data.cooldownLeft > 0 || this.data.submitting) return;
-    if (this.data.mode === 'restoring') return;
+    if (this.data.mode === 'choose' || this.data.mode === 'restoring') return;
     if (this.data.mode === 'restore_error') return this.retryRestore();
     if (this.data.mode === 'change') {
       this.doChange();

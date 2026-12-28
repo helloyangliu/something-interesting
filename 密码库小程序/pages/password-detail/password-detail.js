@@ -1,6 +1,7 @@
 // pages/password-detail/password-detail.js
 var app = getApp();
 var passwordUtil = require('../../utils/password.js');
+var Random = require('../../utils/random.js');
 var Categories = require('../../utils/categories.js');
 
 Page({
@@ -26,7 +27,12 @@ Page({
 
   // 离开本页时恢复分享菜单，避免影响其他页面
   onHide: function () {
+    this.pendingReplacement = null;
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
+  },
+
+  onUnload: function () {
+    this.pendingReplacement = null;
   },
 
   onShow: function () {
@@ -121,18 +127,31 @@ Page({
   },
 
   regeneratePassword: function () {
+    if (this.pendingReplacement) return;
     var self = this;
+    var id = this.data.id;
+    var request = {};
+    this.pendingReplacement = request;
     wx.showModal({
       title: '重新生成密码',
       content: '将生成一个 20 位高强度密码并直接替换当前密码，随后可以在对应网站改密码。',
       confirmText: '生成',
-      success: function (res) {
-        if (!res.confirm) return;
+      fail: function () {
+        if (self.pendingReplacement === request) self.pendingReplacement = null;
+      },
+      success: async function (res) {
+        if (self.pendingReplacement !== request) return;
+        if (!res.confirm) { self.pendingReplacement = null; return; }
+        var ready = await Random.ready();
+        if (self.pendingReplacement !== request) return;
+        self.pendingReplacement = null;
+        if (self.data.id !== id || !app.ensureUnlocked()) return;
+        if (!ready) return wx.showToast({ title: '无法获取安全随机数，请重试', icon: 'none' });
         var pwd;
         try { pwd = passwordUtil.generatePassword(20, {
           uppercase: true, lowercase: true, numbers: true, symbols: true
-        }); } catch (e) { return wx.showToast({ title: '安全随机源未就绪，请重试', icon: 'none' }); }
-        if (!app.updatePassword(self.data.id, { password: pwd })) return wx.showToast({ title: '保存失败', icon: 'none' });
+        }); } catch (e) { return wx.showToast({ title: '密码生成失败，请重试', icon: 'none' }); }
+        if (!app.updatePassword(id, { password: pwd })) return wx.showToast({ title: '保存失败', icon: 'none' });
         self.loadEntry();
         self.setData({ showPassword: true });
         wx.showToast({ title: '已替换，记得保存到对应网站', icon: 'none' });

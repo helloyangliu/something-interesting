@@ -31,7 +31,8 @@ var HEX_ONE_32 = '01010101010101010101010101010101010101010101010101010101010101
 var K = HEX_ZERO_32;        // DRBG 密钥
 var V = HEX_ONE_32;         // DRBG 中间值
 var seededBySystem = false; // 是否已用系统 CSPRNG 播种
-var seeding = false;        // 是否正在异步播种
+var seeding = null;         // 多个调用方共享同一次系统随机数请求
+var SEED_TIMEOUT_MS = 3000;
 var generatedSinceSeed = 0; // 自上次播种以来生成过多少次
 
 // ---------------- 基础工具 ----------------
@@ -44,18 +45,13 @@ function hexOf(bytes) {
   return hex;
 }
 
-// 把 ArrayBuffer / TypedArray 统一转成普通字节数组
+// 微信桥接层可能在另一个 JS 上下文创建 ArrayBuffer，不能只用 instanceof。
 function toBytes(buf) {
-  if (!buf) return [];
-  try {
-    if (typeof Uint8Array !== 'undefined') {
-      if (buf instanceof Uint8Array) return Array.prototype.slice.call(buf);
-      if (typeof ArrayBuffer !== 'undefined' && buf instanceof ArrayBuffer) {
-        return Array.prototype.slice.call(new Uint8Array(buf));
-      }
-      if (buf.buffer) return Array.prototype.slice.call(new Uint8Array(buf.buffer));
-    }
-  } catch (e) { /* 忽略 */ }
+  if (!buf || buf.byteLength !== SEED_BYTES) return [];
+  if (ArrayBuffer.isView(buf)) {
+    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  }
+  if (Object.prototype.toString.call(buf) === '[object ArrayBuffer]') return new Uint8Array(buf);
   return [];
 }
 
@@ -100,8 +96,7 @@ function generateHex(nBytes) {
   return out;
 }
 
-// 极端情况下的引导种子：保证任何环境下都不会抛错。
-// 真正的安全种子由 seedAsync() 随后覆盖。
+// 初始化成功后才允许同步读取随机数。
 function applySeed(seedHex) {
   if (!seedHex || seedHex.length < MIN_SEED_BYTES * 2) return false;
   instantiate(seedHex);
@@ -125,43 +120,51 @@ function readEnvRandom() {
 
 // 异步播种：小程序走 wx.getRandomValues，其余环境走标准 Web Crypto
 function seedAsync() {
-  if (seeding) return;
-  seeding = true;
+  if (seeding) return seeding;
+  var resolveSeed;
+  var request = new Promise(function (resolve) { resolveSeed = resolve; });
+  seeding = request;
+  var timer = setTimeout(function () { finish(''); }, SEED_TIMEOUT_MS);
 
-  var envHex = readEnvRandom();
-  if (envHex) {
-    applySeed(envHex);
-    seeding = false;
-    return;
+  function finish(hex) {
+    // 超时后迟到的回调不能覆盖后续请求的状态。
+    if (seeding !== request) return;
+    clearTimeout(timer);
+    var ok = false;
+    try { ok = applySeed(hex); } catch (e) { /* 保持未就绪 */ }
+    if (!ok) generatedSinceSeed = 0;
+    seeding = null;
+    resolveSeed(ok);
   }
 
-  if (typeof wx !== 'undefined' && typeof wx.getRandomValues === 'function') {
-    var finished = false;
-    var settle = function (ok) {
-      if (finished) return;
-      finished = true;
-      seeding = false;
-      if (!ok) generatedSinceSeed = 0;
-    };
-    try {
+  try {
+    var envHex = readEnvRandom();
+    if (envHex) {
+      finish(envHex);
+    } else if (typeof wx !== 'undefined' && typeof wx.getRandomValues === 'function') {
       wx.getRandomValues({
         length: SEED_BYTES,
         success: function (res) {
-          var bytes = toBytes(res && res.randomValues);
-          var ok = applySeed(hexOf(bytes));
-          settle(ok);
+          try { finish(hexOf(toBytes(res && res.randomValues))); }
+          catch (e) { finish(''); }
         },
-        fail: function () {
-          settle(false);
-        }
+        fail: function () { finish(''); }
       });
-    } catch (e) {
-      settle(false);
+    } else {
+      finish('');
     }
-    return;
+  } catch (e) {
+    finish('');
   }
+  return request;
+}
 
-  seeding = false;
+// 首次生成时等待预取完成，失败时自动再试一次。后台补种不阻塞已有调用。
+function ready() {
+  if (seededBySystem) return Promise.resolve(true);
+  return seedAsync().then(function (ok) {
+    return ok || seededBySystem || seedAsync();
+  });
 }
 
 // 输出量达到阈值后后台补种，避免长期使用同一内部状态
@@ -171,7 +174,7 @@ function maybeReseed() {
   }
 }
 
-// ---------------- 对外接口（全部同步） ----------------
+// ---------------- 同步取值接口 ----------------
 
 // n 个随机字节，返回普通数组
 function bytes(n) {
@@ -237,7 +240,7 @@ function shuffle(arr) {
   return arr;
 }
 
-// 是否已用系统 CSPRNG 播种（未播种也能工作，只是种子强度较低）
+// 是否已用系统 CSPRNG 播种
 function isSeeded() {
   return seededBySystem;
 }
@@ -269,6 +272,7 @@ module.exports = {
   wordArray: wordArray,
   shuffle: shuffle,
   isSeeded: isSeeded,
+  ready: ready,
   seed: seed,
   __setSeedForTest: __setSeedForTest,
   SEED_BYTES: SEED_BYTES

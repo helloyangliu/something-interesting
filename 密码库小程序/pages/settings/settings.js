@@ -1,7 +1,9 @@
 // pages/settings/settings.js
 var app = getApp();
+var Database = require('../../utils/database.js');
 var Categories = require('../../utils/categories.js');
 var Crypto = require('../../utils/crypto.js');
+var Sync = require('../../utils/sync.js');
 
 var AUTO_LOCK_OPTIONS = [
   { label: '关闭（不自动锁定）', enabled: false, seconds: 30 },
@@ -13,6 +15,11 @@ var AUTO_LOCK_OPTIONS = [
 Page({
   data: {
     isDark: false, // 双主题状态
+    cloud: false,
+    transferStep: '',
+    transferTitle: '',
+    transferPreview: null,
+    updateConflicts: false,
     stats: { total: 0, items: [] },
     version: '1.1.0',
     autoLock: true,
@@ -36,6 +43,9 @@ Page({
     app.updateNavBarColor();
   },
 
+  onHide: function () { this.stopTransfer(); },
+  onUnload: function () { this.stopTransfer(); },
+
   // 切换主题
   toggleTheme: function () {
     var currentMode = app.toggleTheme();
@@ -56,6 +66,7 @@ Page({
     var settings = app.globalData.settings || {};
 
     this.setData({
+      cloud: Database.isCloud(),
       stats: { total: passwords.length, items: items },
       autoLock: settings.autoLock !== false,
       autoLockSeconds: settings.autoLockSeconds,
@@ -97,7 +108,95 @@ Page({
     wx.navigateTo({ url: '/pages/index/index?mode=change' });
   },
 
-  // ---------------- 导入 / 导出 ----------------
+  // ---------------- 数据库与加密传输 ----------------
+  stopTransfer: function () {
+    if (!this.transferRequest) return;
+    this.transferRequest.cancelled = true;
+    this.answerTransfer(null);
+    this.setData({ transferStep: '', transferPreview: null });
+  },
+
+  answerTransfer: function (answer) {
+    var resolve = this.transferReply;
+    this.transferReply = null;
+    if (resolve) resolve(answer);
+  },
+
+  cancelTransfer: function () { this.answerTransfer(null); },
+
+  submitTransferPassword: function (event) {
+    var password = event.detail.value.password;
+    if (!password) return wx.showToast({ title: '请输入主密码', icon: 'none' });
+    this.setData({ transferStep: 'reading' });
+    this.answerTransfer(password);
+  },
+
+  toggleTransferUpdate: function (e) {
+    this.setData({ updateConflicts: e.detail.value });
+  },
+
+  confirmTransfer: function () {
+    this.setData({ transferStep: 'writing' });
+    this.answerTransfer({ confirm: true, update: this.data.updateConflicts });
+  },
+
+  blockScroll: function () {},
+
+  transferVault: async function (e) {
+    if (this.syncing || !app.ensureUnlocked()) return;
+    var self = this, direction = e.currentTarget.dataset.direction;
+    var upload = direction === 'upload';
+    var request = { cancelled: false };
+    this.syncing = true;
+    this.transferRequest = request;
+    this.setData({
+      transferTitle: upload ? '本地上传到云端' : '云端下载到本地',
+      transferStep: 'reading', transferPreview: null, updateConflicts: false,
+      sourceName: upload ? '本地' : '云端', targetName: upload ? '云端' : '本地'
+    });
+    function active() { return !request.cancelled && app.globalData.isUnlocked; }
+    function prompt(patch) {
+      return new Promise(function (resolve) {
+        self.transferReply = resolve;
+        self.setData(patch);
+      });
+    }
+    var title, message;
+    try {
+      var result = await Sync.transfer(app, direction, {
+        active: active,
+        password: function (name) { return prompt({ transferStep: 'password', unlockName: name }); },
+        confirm: function (preview) { return prompt({ transferStep: 'review', transferPreview: preview }); }
+      });
+      if (!active() || result.status === 'cancelled') return;
+      title = upload ? '上传完成' : '下载完成';
+      if (result.status === 'unchanged') {
+        message = '目标库已包含全部来源记录，无需写入。';
+      } else if (result.status === 'uploaded_pending') {
+        title = '云端已收到数据';
+        message = '本机云端缓存尚未更新，请在云端数据库中点“立即同步”核对。';
+      } else {
+        message = '新增 ' + result.added + ' 条，更新 ' + result.updated + ' 条，跳过 ' + result.skipped + ' 条。';
+      }
+      this.refresh();
+    } catch (error) {
+      title = '传输未完成';
+      message = error.transferMessage || '请检查云端连接、微信登录和密码库数据后重试。';
+    } finally {
+      this.syncing = false;
+      this.transferRequest = null;
+      this.transferReply = null;
+      if (active()) this.setData({ transferStep: '', transferPreview: null });
+    }
+    if (active()) wx.showModal({ title: title, content: message, showCancel: false });
+  },
+
+  switchDatabase: function () {
+    if (!app.ensureUnlocked() || this.syncing) return;
+    app.lock();
+    wx.reLaunch({ url: '/pages/index/index' });
+  },
+
   syncNow: function () {
     if (!app.ensureUnlocked() || this.syncing) return;
     var self = this;
@@ -114,6 +213,7 @@ Page({
     });
   },
 
+  // ---------------- 导入 / 导出 ----------------
   exportData: function () {
     var passwords = app.globalData.passwords || [];
     if (passwords.length === 0) {
@@ -270,7 +370,7 @@ Page({
     wx.showModal({
       title: '关于密码库',
       content: '密码库 v' + this.data.version +
-        '\n\n数据在本机用主密码加密后才同步到你的服务器，服务器只存密文。' +
+        '\n\n云端数据库在加密后同步。本地数据库和云端数据库各自独立。' +
         '\n加密方式：PBKDF2 + AES-256-CBC + HMAC 校验。' +
         '\n\n主密码一旦忘记，数据无法找回——这不是我们小气，是数学。',
       showCancel: false

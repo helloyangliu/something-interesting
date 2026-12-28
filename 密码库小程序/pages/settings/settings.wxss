@@ -138,6 +138,55 @@
   margin-left: 12rpx;
 }
 
+.transfer-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.48);
+}
+
+.transfer-panel {
+  width: 620rpx;
+  box-sizing: border-box;
+  padding: 36rpx;
+  border-radius: 26rpx;
+  background: var(--card-bg);
+}
+
+.transfer-title, .transfer-count, .transfer-note {
+  display: block;
+  margin-bottom: 18rpx;
+}
+
+.transfer-title { font-size: 34rpx; font-weight: 600; }
+.transfer-count { font-size: 30rpx; font-weight: 600; }
+.transfer-note { color: var(--text-sub); font-size: 26rpx; }
+.transfer-panel .input-field { height: 48rpx; }
+
+.transfer-actions, .transfer-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.transfer-choice { margin-bottom: 14rpx; }
+.transfer-actions { margin-top: 28rpx; }
+.transfer-actions button {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  font-size: 28rpx;
+  line-height: 82rpx;
+  color: var(--text-main);
+  background: var(--search-bg);
+}
+.transfer-actions .transfer-primary { background: var(--primary-color); color: white; }
+.transfer-actions button[disabled] { opacity: 0.45; }
+
 /* 底部 */
 .footer {
   text-align: center;

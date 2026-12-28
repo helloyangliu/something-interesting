@@ -34,12 +34,43 @@
     <!-- 数据管理 -->
     <view class="settings-group">
       <text class="group-title">数据管理</text>
-      <view class="setting-item" bindtap="syncNow">
+      <view class="setting-item" bindtap="switchDatabase">
+        <view class="setting-left">
+          <text class="setting-icon">🗄️</text>
+          <view class="setting-info">
+            <text class="setting-name">切换数据库</text>
+            <text class="setting-desc">当前使用{{cloud ? '云端数据库' : '本地数据库'}}，切换后需重新解锁</text>
+          </view>
+        </view>
+        <text class="arrow">›</text>
+      </view>
+      <view wx:if="{{cloud}}" class="setting-item" bindtap="syncNow">
         <view class="setting-left">
           <text class="setting-icon">☁️</text>
           <view class="setting-info">
             <text class="setting-name">立即同步</text>
-            <text class="setting-desc">重试云端连接及处理同步冲突</text>
+            <text class="setting-desc">同步云端库与本机缓存，不影响本地库</text>
+          </view>
+        </view>
+        <text class="arrow">›</text>
+      </view>
+
+      <view class="setting-item" bindtap="transferVault" data-direction="download">
+        <view class="setting-left">
+          <text class="setting-icon">⬇️</text>
+          <view class="setting-info">
+            <text class="setting-name">从云端下载到本地</text>
+            <text class="setting-desc">合并到本地数据库，保留本地独有条目</text>
+          </view>
+        </view>
+        <text class="arrow">›</text>
+      </view>
+      <view class="setting-item" bindtap="transferVault" data-direction="upload">
+        <view class="setting-left">
+          <text class="setting-icon">⬆️</text>
+          <view class="setting-info">
+            <text class="setting-name">从本地上传到云端</text>
+            <text class="setting-desc">加密后合并到云端，保留云端独有条目</text>
           </view>
         </view>
         <text class="arrow">›</text>
@@ -167,6 +198,37 @@
     <!-- 转发给朋友 -->
     <view class="share-row">
       <button class="share-btn" open-type="share">📤 转发给朋友</button>
+    </view>
+  </view>
+
+  <view wx:if="{{transferStep}}" class="transfer-mask" catchtouchmove="blockScroll">
+    <view class="transfer-panel">
+      <text class="transfer-title">{{transferTitle}}</text>
+      <form wx:if="{{transferStep === 'password'}}" bindsubmit="submitTransferPassword">
+        <text class="transfer-note">请输入{{unlockName}}库的主密码，仅用于在本机解密。</text>
+        <input class="input-field" name="password" password="{{true}}" maxlength="-1"
+          placeholder="{{unlockName}}库主密码" focus="{{true}}" />
+        <view class="transfer-actions">
+          <button bindtap="cancelTransfer">取消</button>
+          <button class="transfer-primary" form-type="submit">继续</button>
+        </view>
+      </form>
+      <block wx:elif="{{transferStep === 'review'}}">
+        <text class="transfer-note">{{sourceName}}库共 {{transferPreview.total}} 条，{{targetName}}库已有 {{transferPreview.existing}} 条。</text>
+        <text class="transfer-note" wx:if="{{transferPreview.create}}">将新建{{targetName}}库，沿用{{sourceName}}库的主密码。</text>
+        <view wx:if="{{transferPreview.conflicts}}" class="transfer-choice">
+          <text>更新 {{transferPreview.conflicts}} 条同名同账号的记录</text>
+          <switch checked="{{updateConflicts}}" color="#e94560" bindchange="toggleTransferUpdate" />
+        </view>
+        <text class="transfer-note" wx:if="{{transferPreview.conflicts}}">{{updateConflicts ? '将用来源库的密码、备注等内容覆盖对应记录。' : '这些记录内容不同，默认保留目标库版本。'}}</text>
+        <text class="transfer-count">新增 {{transferPreview.added}} 条 · 更新 {{updateConflicts ? transferPreview.conflicts : 0}} 条</text>
+        <text class="transfer-note">只传输密码条目。相同记录自动跳过，不删除原有条目。</text>
+        <view class="transfer-actions">
+          <button bindtap="cancelTransfer">取消</button>
+          <button class="transfer-primary" disabled="{{!transferPreview.added && !updateConflicts}}" bindtap="confirmTransfer">{{targetName === '云端' ? '确认上传' : '确认下载'}}</button>
+        </view>
+      </block>
+      <text wx:else class="transfer-note">{{transferStep === 'writing' ? '正在加密并保存…' : '正在读取并校验密码库…'}}</text>
     </view>
   </view>
 </view>

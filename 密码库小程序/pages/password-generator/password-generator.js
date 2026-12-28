@@ -1,5 +1,7 @@
+var Database = require('../../utils/database.js');
 // pages/password-generator/password-generator.js
 var passwordUtil = require('../../utils/password.js');
+var Random = require('../../utils/random.js');
 
 var HISTORY_KEY = 'passwordHistory';
 var HISTORY_MAX = 10;
@@ -19,6 +21,7 @@ Component({
     symbols: true,
     excludeAmbiguous: false,
     generatedPassword: '',
+    generating: false,
     strength: null,
     history: []
   },
@@ -35,6 +38,9 @@ Component({
       }
       this.setData({ history: history });
       this.generate();
+    },
+    detached: function () {
+      this.pendingGeneration = null;
     }
   },
 
@@ -42,6 +48,23 @@ Component({
     // ---------------- 生成 ----------------
 
     generate: function () {
+      if (!Random.isSeeded()) {
+        // 等待期间切换预设或拖动滑块，只按最新的选项生成一次。
+        if (this.pendingGeneration) return;
+        var self = this;
+        var pending = Random.ready();
+        this.pendingGeneration = pending;
+        this.setData({ generating: true, generatedPassword: '', strength: null });
+        return pending.then(function (ok) {
+          if (self.pendingGeneration !== pending) return;
+          self.pendingGeneration = null;
+          if (ok) return self.generate();
+          self.setData({ generating: false });
+          wx.showToast({ title: '无法获取安全随机数，请点换一个重试', icon: 'none' });
+        });
+      }
+
+      this.pendingGeneration = null;
       var d = this.data;
       var password;
       try { password = passwordUtil.generatePassword(d.length, {
@@ -51,12 +74,13 @@ Component({
         symbols: d.symbols,
         excludeAmbiguous: d.excludeAmbiguous
       }); } catch (e) {
-        this.setData({ generatedPassword: '', strength: null });
-        wx.showToast({ title: '安全随机源未就绪，请重试', icon: 'none' });
+        this.setData({ generating: false, generatedPassword: '', strength: null });
+        wx.showToast({ title: '密码生成失败，请重试', icon: 'none' });
         return '';
       }
 
       this.setData({
+        generating: false,
         generatedPassword: password,
         strength: passwordUtil.checkPasswordStrength(password)
       });
@@ -160,8 +184,10 @@ Component({
     // ---------------- 历史记录 ----------------
 
     selectFromHistory: function (e) {
+      this.pendingGeneration = null;
       var password = e.currentTarget.dataset.password;
       this.setData({
+        generating: false,
         generatedPassword: password,
         strength: passwordUtil.checkPasswordStrength(password)
       });
@@ -176,7 +202,7 @@ Component({
         success: function (res) {
           if (!res.confirm) return;
           try {
-            wx.removeStorageSync(HISTORY_KEY);
+            wx.removeStorageSync(Database.prefix() + HISTORY_KEY);
             self.historyUnavailable = false;
             self.setData({ history: [] });
           } catch (e) { wx.showToast({ title: '清空历史失败', icon: 'none' }); }
